@@ -6812,7 +6812,12 @@ function ruleTxt(v){ if(excWhy(v)) return ""; const P=v.forms.split(",").map(s=>
 const EXC=()=>+Store.get("la48:exc",0)||0;   // 0 wszystkie · 1 tylko wyjątki · 2 bez wyjątków (regularne)
 const CONJ=()=>Store.get("la48:conj","")||"";  // "" wszystkie · "1".."4"
 const partOfC=p=>partOf0(p).filter(v=>!CONJ()||v.conj===CONJ());
-const partOf=p=>partOfC(p).filter(v=>{ const e=EXC(); return !e||(e===1?!!excWhy(v):!excWhy(v)); });
+// ⭐ słówka oznaczone przez ciebie
+const STARS=()=>{ try{ return new Set(Store.get("la48:star",[])||[]); }catch(e){ return new Set(); } };
+function toggleStar(key){ const S=STARS(); S.has(key)?S.delete(key):S.add(key); Store.set("la48:star",[...S]); return S.has(key); }
+function starBtn(key){ const b=h("button",{type:"button",class:"btn sm ghost la48-star",title:"Oznacz gwiazdką – do nauki",style:"font-size:1em;padding:2px 8px"},STARS().has(key)?"★":"☆");
+  b.onclick=e=>{ e.stopPropagation(); b.textContent=toggleStar(key)?"★":"☆"; }; return b; }
+const partOf=p=>partOfC(p).filter(v=>{ const e=EXC(); return !e||(e===1?!!excWhy(v):e===3?STARS().has(v.key):!excWhy(v)); });
 const say=t=>(typeof VOICE!=="undefined"&&VOICE.ok)?h("button",{class:"btn sm ghost","aria-label":"Posłuchaj",onclick:e=>{ e.stopPropagation(); VOICE.speakLatin(t); }},"🔊"):null;
 
 /* --- tabela z zasłanianiem kolumn --- */
@@ -6822,38 +6827,90 @@ function tableMode(el,part){ el.innerHTML=""; let hide=Store.get("la48:hide",{})
   const cell=(k,txt)=>hide[k]?h("td",{class:"la48-hid",title:"Kliknij, by odsłonić",onclick:e=>{ e.currentTarget.classList.remove("la48-hid"); e.currentTarget.textContent=txt; }},"···"):h("td",{},txt);
   el.append(h("p",{class:"muted small"},"Zasłoń kolumnę i odsłaniaj komórki kliknięciem – najszybsza samokontrola przed kolokwium."),tg,
     h("div",{class:"table-wrap"},h("table",{class:"nt la48"},h("thead",{},h("tr",{},h("th",{},"#"),h("th",{},"Formy podstawowe"),h("th",{},"Znaczenie"),h("th",{},"Kon."),h("th",{},"Th. praes."))),
-      h("tbody",{},partOf(part).map(v=>h("tr",{},h("td",{class:"mono",title:excWhy(v)||ruleTxt(v)},v.n,excWhy(v)?" ⚠":""),cell("forms",v.forms),cell("mean",v.mean),cell("conj",CN[v.conj]),cell("th",v.th)))))),
+      h("tbody",{},partOf(part).map(v=>h("tr",{},h("td",{class:"mono",title:excWhy(v)||ruleTxt(v)},starBtn(v.key)," ",v.n,excWhy(v)?" ⚠":""),cell("forms",v.forms),cell("mean",v.mean),cell("conj",CN[v.conj]),cell("th",v.th)))))),
     h("p",{class:"small muted"},"Uwagi: ",V48.filter(v=>v.note&&partOf(part).includes(v)).map(v=>v.key+" – "+v.note).join(" · ")));
 }
 /* --- uzupełnij formy (jak na kolokwium) --- */
-function fillMode(el,part){ el.innerHTML=""; if(!partOf(part).length){ el.append(h("p",{class:"muted"},"Brak czasowników dla tego wyboru – zmień koniugację albo filtr słówek.")); return; } let deck=shuffle(partOf(part).slice()), i=0, ok=0, bad=[];
-  const box=h("div",{class:"card stack"}); el.append(h("p",{class:"muted small"},"Jak na kolokwium: podana 1. forma – wpisz pozostałe formy podstawowe, znaczenie, koniugację i thema praesentis. Brak formy wpisz jako „—” albo zostaw puste. Błędne wracają na koniec."),box);
+// statystyka słówek (per czasownik): n – próby, b – błędy, s – seria dobrych z rzędu
+const STK="la48:stats";
+const stGet=()=>{ try{ return Store.get(STK,{})||{}; }catch(e){ return {}; } };
+function stLog(key,good){ const S=stGet(); const r=S[key]||{n:0,b:0,s:0}; r.n++; if(!good) r.b++; r.s=good?(r.s||0)+1:0; r.t=Date.now(); S[key]=r; Store.set(STK,S); }
+function hardOf(key){ const r=stGet()[key]; if(!r||!r.n) return 0.5; const er=(r.b+0.5)/(r.n+1); return Math.max(0.05,er*(r.s>=3?0.5:1)); }
+// kolejność ważona trudnością: trudniejsze częściej na początku (losowanie Efraimidisa–Spirakisa)
+const byHard=a=>a.map(v=>({v,k:Math.pow(Math.random(),1/(0.2+3*hardOf(v.key)))})).sort((x,y)=>y.k-x.k).map(x=>x.v);
+function fillMode(el,part,only,opt){ el.innerHTML=""; opt=opt||{};
+  // paczki po 5: uczysz się 5 słówek aż wszystkie wyjdą, potem następna paczka, w kółko
+  if(!only&&Store.get("la48:pack",0)){ const all=partOf(part).slice().sort((a,b)=>a.n-b.n); if(all.length){ const packs=[]; for(let k=0;k<all.length;k+=5) packs.push(all.slice(k,k+5));
+    const PK="la48:packi:"+part+":"+CONJ()+":"+EXC(); const pi=(+Store.get(PK,0)||0)%packs.length;
+    return fillMode(el,part,packs[pi],{pack:pi,packs:packs.length,PK,label:"📦 Paczka "+(pi+1)+"/"+packs.length+": "+packs[pi].map(v=>v.key).join(", ")}); } }
+  const pool=only||partOf(part);
+  if(!pool.length){ el.append(h("p",{class:"muted"},EXC()===3?"Nie masz jeszcze słówek z gwiazdką – oznacz je ☆ w tabeli albo przy słówku w ćwiczeniu.":"Brak czasowników dla tego wyboru – zmień koniugację albo filtr słówek.")); return; }
+  // tura 1: wszystkie wg trudności + najtrudniejsze (często mylone) jeszcze raz w drugiej połowie
+  let deck=byHard(pool.slice());
+  if(!only){ const S=stGet(); const hard=pool.filter(v=>{ const r=S[v.key]; return r&&r.n>=2&&hardOf(v.key)>=0.45; });
+    hard.forEach(v=>{ const from=Math.ceil(deck.length/2); deck.splice(from+Math.floor(Math.random()*(deck.length-from+1)),0,v); }); }
+  let i=0, round=1, retry=[], okR=0, seenR=new Set(), log=[];
+  // statystyki i „najtrudniejsze”
+  const S=stGet(); const tried=pool.filter(v=>S[v.key]&&S[v.key].n).sort((a,b)=>hardOf(b.key)-hardOf(a.key));
+  const top=tried.filter(v=>S[v.key].b>0).slice(0,10);
+  const stats=tried.length?h("details",{class:"card small"},h("summary",{},h("b",{},"📊 Twoje statystyki"),h("span",{class:"muted"}," – najtrudniejsze na górze")),
+    h("div",{class:"stack",style:"gap:3px;margin-top:6px"},tried.slice(0,12).map(v=>{ const r=S[v.key]; return h("div",{class:"row",style:"justify-content:space-between;gap:8px"},h("span",{},h("b",{},v.key)," "+(v.forms.split(",")[2]||"").trim()),h("span",{class:"mono muted"},r.b+" błędów / "+r.n+" prób"+(r.s>=3?" · ✓ seria "+r.s:""))); })),
+    h("p",{class:"muted",style:"margin:6px 0 0"},"Słówka, które ci nie idą, pojawiają się częściej i wcześniej. Po 3 dobrych odpowiedziach z rzędu słówko „uspokaja się”.")):null;
+  const hardBtn=!only&&opt.pack==null&&top.length?h("button",{class:"btn sm",onclick:()=>fillMode(el,part,top)},"🎯 Ćwicz najtrudniejsze ("+top.length+")"):null;
+  const box=h("div",{class:"card stack"});
+  el.append(h("p",{class:"muted small"},opt.label?opt.label+" – ucz się, aż wszystkie wyjdą, potem następna paczka.":only?"🎯 Tylko twoje najtrudniejsze słówka.":"Jak na kolokwium: podana 1. forma – wpisz pozostałe formy podstawowe, znaczenie, koniugację i thema praesentis. Brak formy wpisz jako „—” albo zostaw puste. Błędne wracają w osobnej turze, aż wszystkie wyjdą."),
+    h("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},hardBtn,only&&opt.pack==null?h("button",{class:"btn sm ghost",onclick:()=>fillMode(el,part)},"← Wszystkie"):null),...(opt.pack!=null||!stats?[]:[stats]),box);
   (function next(){ box.innerHTML="";
-    if(i>=deck.length){ box.append(h("h3",{},"Wynik: "+ok+"/"+(ok+bad.length)),bad.length?h("p",{},"Do powtórki: "+[...new Set(bad)].join(", ")):h("p",{},"Wszystko bezbłędnie! 🎉"),h("button",{class:"btn pri",onclick:()=>fillMode(el,part)},"Jeszcze raz")); return; }
+    if(i>=deck.length){
+      log.push({round,ok:okR,n:seenR.size});
+      if(retry.length){ const list=retry.slice(); round++; deck=byHard(list); retry=[]; i=0; okR=0; seenR=new Set();
+        const go2=h("button",{class:"btn pri"},"Zaczynam turę "+round+" →"); go2.onclick=next;
+        box.append(h("h3",{},"Tura "+(round-1)+": "+log[log.length-1].ok+"/"+log[log.length-1].n),
+          h("p",{},"Teraz tura "+round+" – tylko słówka, które nie wyszły ("+list.length+"): ",h("b",{},list.map(v=>v.key).join(", "))),go2);
+        setTimeout(()=>go2.focus(),30); box.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); next(); } }; return; }
+      box.onkeydown=null;
+      box.append(h("h3",{},round===1?"Wynik: "+log[0].ok+"/"+log[0].n+(log[0].ok===log[0].n?" – wszystko bezbłędnie! 🎉":""):"Wszystkie słówka wyszły – po "+round+" turach 🎉"),
+        ...(round>1?[h("p",{class:"small muted"},log.map((r,k)=>"Tura "+(k+1)+": "+r.ok+"/"+r.n).join(" · "))]:[]),
+        opt.pack!=null?h("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},
+          (()=>{ const nb=h("button",{class:"btn pri",onclick:()=>{ Store.set(opt.PK,(opt.pack+1)%opt.packs); fillMode(el,part); }},opt.pack+1<opt.packs?"Następna paczka ("+(opt.pack+2)+"/"+opt.packs+") →":"Od początku – paczka 1 →"); setTimeout(()=>nb.focus(),30); return nb; })(),
+          h("button",{class:"btn ghost",onclick:()=>fillMode(el,part,only,opt)},"Powtórz tę paczkę"))
+        :h("button",{class:"btn pri",onclick:()=>fillMode(el,part,only,opt)},"Jeszcze raz")); return; }
     const v=deck[i]; const P=v.forms.split(",").map(s=>s.trim());
     const ins=[["Bezokolicznik",P[1]],["Perfectum",P[2]],["Supinum",P[3]||"—"]].map(([l,a])=>({l,a,i:h("input",{class:"input",autocomplete:"off",spellcheck:"false",autocapitalize:"off",placeholder:l})}));
     if(v.key==="gaudeo"){ ins.length=2; ins[1].l="Perfectum (forma bierna)"; ins[1].a="gavisus sum"; }
     const mean=h("input",{class:"input",placeholder:"znaczenie po polsku"}); const th=h("input",{class:"input",placeholder:"thema praesentis, np. canta-",autocomplete:"off",spellcheck:"false",autocapitalize:"off"});
     let conj=""; const cs=h("div",{class:"chips sm"},["1","2","3","4"].map(k=>h("button",{class:"chip","data-k":k,onclick:e=>{ conj=k; $$(".chip",cs).forEach(c=>c.classList.toggle("on",c.dataset.k===k)); }},CN[k]+" kon.")));
     const chk=h("button",{class:"btn pri"},"Sprawdź");
-    box.append(h("div",{class:"small muted"},(i+1)+"/"+deck.length+" · nr "+v.n+" z listy"),h("div",{class:"q-prompt",style:"font-size:1.4em"},h("b",{},P[0]),say(v.forms)),
+    box.append(h("div",{class:"small muted"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+deck.length+" · nr "+v.n+" z listy"),h("div",{class:"q-prompt",style:"font-size:1.4em"},h("b",{},P[0]),say(v.forms),starBtn(v.key)),
       h("div",{class:"grid",style:"grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"},...ins.map(x=>x.i)),mean,h("div",{class:"row",style:"gap:8px;align-items:center"},cs,th),chk);
     setTimeout(()=>ins[0].i.focus(),30);
-    const go=()=>{ if(chk.disabled) return; chk.disabled=true; let all=true;
-      ins.forEach(x=>{ const g=nz(x.i.value)||"—", a=nz(x.a); const good=g===a||(a==="-"&&(g==="-"||g==="—")); x.i.style.borderColor=good?"var(--ok)":"var(--bad)"; if(!good){ all=false; x.i.after(h("div",{class:"small",style:"color:var(--bad)"},"→ "+x.a)); } });
-      const thOk=nz(th.value).replace(/-$/,"")===nz(v.th).replace(/-$/,""); th.style.borderColor=thOk?"var(--ok)":"var(--bad)"; if(!thOk) all=false;
-      const cOk=conj===v.conj; if(!cOk) all=false;
-      box.append(h("div",{class:"feedback "+(all?"ok":"bad")},h("b",{},all?"✓ Formy dobrze. ":"Poprawnie: "),v.forms+" – "+v.mean+" – "+CN[v.conj]+" koniugacja – th. praes.: "+v.th+(v.note?" ("+v.note+")":"")),excWhy(v)?h("div",{class:"small"},"⚠ Wyjątek: "+excWhy(v)):h("div",{class:"small"},"✅ "+ruleTxt(v)),
+    let wrong=new Set(), done=false, head=null, nxt=null;
+    const setHead=()=>{ const all=!wrong.size; head.className="feedback "+(all?"ok":"bad"); head.firstChild.textContent=all?"✓ Formy dobrze. ":"Poprawnie: "; };
+    // pole błędne z możliwością uznania literówki
+    const markBad=(inp,ans,key)=>{ wrong.add(key); inp.style.borderColor="var(--bad)";
+      const acc=h("button",{type:"button",class:"btn sm ghost",style:"padding:2px 8px"},"✓ to literówka – uznaj");
+      const line=h("div",{class:"small row",style:"color:var(--bad);gap:8px;align-items:center"},h("span",{},"→ "+ans),acc);
+      acc.onclick=()=>{ wrong.delete(key); inp.style.borderColor="var(--ok)"; line.remove(); setHead(); nxt&&nxt.focus(); };
+      inp.after(line); };
+    const finish=()=>{ if(done) return; done=true; const all=!wrong.size;
+      stLog(v.key,all); if(typeof Leitner!=="undefined") Leitner.log(all);
+      if(!seenR.has(v.key)){ seenR.add(v.key); if(all) okR++; }
+      if(!all&&!retry.includes(v)) retry.push(v);
+      i++; next(); };
+    const go=()=>{ if(chk.disabled) return; chk.disabled=true;
+      ins.forEach((x,k)=>{ const g=nz(x.i.value)||"—", a=nz(x.a); const good=g===a||(a==="-"&&(g==="-"||g==="—")); if(good) x.i.style.borderColor="var(--ok)"; else markBad(x.i,x.a,"f"+k); });
+      const thOk=nz(th.value).replace(/-$/,"")===nz(v.th).replace(/-$/,""); if(thOk) th.style.borderColor="var(--ok)"; else markBad(th,v.th,"th");
+      if(conj!==v.conj){ wrong.add("conj"); }
+      head=h("div",{class:"feedback"},h("b",{},""),v.forms+" – "+v.mean+" – "+CN[v.conj]+" koniugacja – th. praes.: "+v.th+(v.note?" ("+v.note+")":"")); setHead();
+      box.append(head,excWhy(v)?h("div",{class:"small"},"⚠ Wyjątek: "+excWhy(v)):h("div",{class:"small"},"✅ "+ruleTxt(v)),
+        ...(conj!==v.conj?[h("div",{class:"small",style:"color:var(--bad)"},"Koniugacja: "+CN[v.conj]+(conj?" (zaznaczyłeś "+CN[conj]+")":" (nie zaznaczyłeś)"))]:[]),
         h("div",{class:"small muted"},"Twoje znaczenie: „"+(mean.value||"—")+"” – porównaj z: „"+v.mean+"”"));
-      if(typeof Leitner!=="undefined") Leitner.log(all);
-      if(all) ok++; else { bad.push(v.key); deck.push(v); }
-      box.append(h("button",{class:"btn pri",onclick:()=>{ i++; next(); }},"Dalej →")); };
+      nxt=h("button",{class:"btn pri",onclick:finish},"Dalej →"); box.append(nxt); setTimeout(()=>nxt.focus(),0); };
     chk.onclick=go;
-    // Enter: w polu → następne pole; w ostatnim (thema) → Sprawdź; po sprawdzeniu → Dalej.
-    // (onkeydown zamiast addEventListener – inaczej przy każdym słowie dokładał się kolejny nasłuch i Enter sprawdzał i od razu przeskakiwał)
+    // Enter: w polu → następne pole; w ostatnim (thema) → Sprawdź; po sprawdzeniu → Dalej (Enter na przycisku „uznaj” uznaje literówkę)
     const order=[...ins.map(x=>x.i),mean,th];
-    box.onkeydown=e=>{ if(e.key!=="Enter") return; e.preventDefault();
-      if(chk.disabled){ i++; next(); return; }
+    box.onkeydown=e=>{ if(e.key!=="Enter") return; if(e.target.tagName==="BUTTON"&&e.target!==chk) return; e.preventDefault();
+      if(chk.disabled){ finish(); return; }
       const k=order.indexOf(e.target); if(k>=0&&k<order.length-1){ order[k+1].focus(); return; }
       go(); };
   })();
@@ -6897,7 +6954,11 @@ function kolView(el){ el.innerHTML=""; let part=Store.get("la48:part","1"), mode
     ...[["","wszystkie"],["1","I"],["2","II"],["3","III"],["4","IV"]].map(([k,x])=>{ const n=partOf0(part).filter(v=>!k||v.conj===k).length; return h("button",{class:"chip sm"+(CONJ()===k?" on":""),onclick:()=>{ Store.set("la48:conj",k); kolView(el); }},x+" ("+n+")"); })):null;
   const exc=(mode==="tab"||mode==="fill")?h("div",{class:"stack",style:"gap:6px;margin-top:6px"},
     h("div",{class:"row",style:"gap:6px;align-items:center;flex-wrap:wrap"},h("span",{class:"small muted"},"Słówka:"),
-      ...[[0,"wszystkie ("+base.length+")"],[1,"⚠ tylko wyjątki ("+nEx+")"],[2,"✅ bez wyjątków ("+(base.length-nEx)+")"]].map(([k,x])=>h("button",{class:"chip sm"+(EXC()===k?" on":""),onclick:()=>{ Store.set("la48:exc",k); kolView(el); }},x))),
+      ...[[0,"wszystkie ("+base.length+")"],[1,"⚠ tylko wyjątki ("+nEx+")"],[2,"✅ bez wyjątków ("+(base.length-nEx)+")"],[3,"⭐ oznaczone ("+base.filter(v=>STARS().has(v.key)).length+")"]].map(([k,x])=>h("button",{class:"chip sm"+(EXC()===k?" on":""),onclick:()=>{ Store.set("la48:exc",k); kolView(el); }},x))),
+    mode==="fill"?h("div",{class:"row",style:"gap:6px;align-items:center;flex-wrap:wrap"},h("span",{class:"small muted"},"Tryb:"),
+      h("button",{class:"chip sm"+(!Store.get("la48:pack",0)?" on":""),onclick:()=>{ Store.set("la48:pack",0); kolView(el); }},"cała lista"),
+      h("button",{class:"chip sm"+(Store.get("la48:pack",0)?" on":""),onclick:()=>{ Store.set("la48:pack",1); kolView(el); }},"📦 paczki po 5, w kółko")):null,
+    mode==="tab"?h("p",{class:"small muted",style:"margin:0"},"☆ przy numerze – oznacz słówko gwiazdką, potem wybierz „⭐ oznaczone”, żeby uczyć się tylko ich."):null,
     h("details",{class:"card small"},h("summary",{},h("b",{},"📐 Jak tworzyć formy regularnych czasowników")),
       h("ol",{style:"margin:6px 0 0;padding-left:18px"},
         h("li",{},h("b",{},"Koniugacja"),": bezokolicznik -āre → I · -ēre i 1. forma na -eo → II · -ere i 1. forma na samo -o → III · -īre → IV."),
