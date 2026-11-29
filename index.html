@@ -4237,14 +4237,17 @@ function fcRounds(el,decks,opts){
   let typing=opts.allowTyping?!!Store.get("fc:typing",!!opts.typing):!!opts.typing;
   const SK=()=>"fcst:"+deck.id, STK=()=>"fcstar:"+deck.id;
   const stGet=()=>{ try{ return Store.get(SK(),{})||{}; }catch(e){ return {}; } };
-  const stLog=(id,good)=>{ const S=stGet(); const r=S[id]||{n:0,b:0,s:0}; r.n++; if(!good) r.b++; r.s=good?(r.s||0)+1:0; S[id]=r; Store.set(SK(),S); };
+  const IVf=[4*36e5,864e5,3*864e5,7*864e5,30*864e5];
+  const stLog=(id,good)=>{ const S=stGet(); const r=S[id]||{n:0,b:0,s:0}; r.n++; if(!good) r.b++; r.s=good?(r.s||0)+1:0; const now=Date.now(); if(good){ r.lv=Math.min((r.lv||0)+1,IVf.length); r.due=now+IVf[r.lv-1]; } else { r.lv=0; r.due=now; } S[id]=r; Store.set(SK(),S); };
+  const dueF=r=>!!(r&&r.due&&r.due<=Date.now());
   const hardOf=id=>{ const r=stGet()[id]; if(!r||!r.n) return 0.5; const er=(r.b+0.5)/(r.n+1); return Math.max(0.05,er*(r.s>=3?0.5:1)); };
   const byHard=a=>a.map(v=>({v,k:Math.pow(Math.random(),1/(0.2+3*hardOf(v.id)))})).sort((x,y)=>y.k-x.k).map(x=>x.v);
   const stars=()=>{ try{ return new Set(Store.get(STK(),[])||[]); }catch(e){ return new Set(); } };
   const toggleStar=id=>{ const S=stars(); S.has(id)?S.delete(id):S.add(id); Store.set(STK(),[...S]); return S.has(id); };
   const filt=Store.get("fc:filter","all"), pack=!!Store.get("fc:pack",0);
   const S0=stGet(); const hardList=deck.cards.filter(c=>S0[c.id]&&S0[c.id].b>0).sort((a,b)=>hardOf(b.id)-hardOf(a.id)).slice(0,15);
-  let pool=filt==="star"?deck.cards.filter(c=>stars().has(c.id)):filt==="hard"?hardList:deck.cards.slice();
+  const dueList=deck.cards.filter(c=>dueF(S0[c.id]));
+  let pool=filt==="star"?deck.cards.filter(c=>stars().has(c.id)):filt==="hard"?hardList:filt==="due"?dueList:deck.cards.slice();
   const redo=()=>fcRounds(el,decks,opts);
   // nagłówek
   const deckSel=decks.length>1?h("select",{class:"input",onchange:e=>{ Store.set("fc:deck:"+decks[0].id,e.target.value); redo(); }},decks.map(d=>h("option",{value:d.id},d.name+" ("+d.cards.length+")"))):null; if(deckSel) deckSel.value=deck.id;
@@ -4255,7 +4258,8 @@ function fcRounds(el,decks,opts){
   const filtRow=h("div",{class:"row",style:"gap:6px;align-items:center;flex-wrap:wrap"},h("span",{class:"small muted"},"Fiszki:"),
     chip(filt==="all","wszystkie ("+deck.cards.length+")",()=>{ Store.set("fc:filter","all"); redo(); }),
     chip(filt==="star","⭐ oznaczone ("+nStar+")",()=>{ Store.set("fc:filter","star"); redo(); }),
-    chip(filt==="hard","🎯 najtrudniejsze ("+hardList.length+")",()=>{ Store.set("fc:filter","hard"); redo(); }));
+    chip(filt==="hard","🎯 najtrudniejsze ("+hardList.length+")",()=>{ Store.set("fc:filter","hard"); redo(); }),
+    chip(filt==="due","📅 do powtórki ("+dueList.length+")",()=>{ Store.set("fc:filter","due"); redo(); }));
   const packRow=h("div",{class:"row",style:"gap:6px;align-items:center;flex-wrap:wrap"},h("span",{class:"small muted"},"Porcje:"),
     chip(!pack,"cała talia",()=>{ Store.set("fc:pack",0); redo(); }),chip(pack,"📦 paczki po 5, w kółko",()=>{ Store.set("fc:pack",1); redo(); }));
   const tried=deck.cards.filter(c=>S0[c.id]&&S0[c.id].n).sort((a,b)=>hardOf(b.id)-hardOf(a.id));
@@ -4264,7 +4268,7 @@ function fcRounds(el,decks,opts){
     h("p",{class:"muted",style:"margin:6px 0 0"},"Fiszki, które ci nie idą, pojawiają się częściej i wcześniej. Po 3 dobrych z rzędu fiszka „uspokaja się”.")):null;
   const box=h("div",{class:"stack"});
   el.append(fcModeRow(el,decks,opts),h("div",{class:"row"},deckSel,dirBtn,typeBtn),filtRow,packRow,...(statsEl?[statsEl]:[]),h("div",{style:"height:6px"}),box);
-  if(!pool.length){ box.append(h("div",{class:"empty"},filt==="star"?"Nie masz jeszcze fiszek z gwiazdką – oznacz je ☆ przy fiszce.":filt==="hard"?"Brak trudnych fiszek – najpierw poćwicz całą talię.":"Brak fiszek w tej talii.")); return; }
+  if(!pool.length){ box.append(h("div",{class:"empty"},filt==="star"?"Nie masz jeszcze fiszek z gwiazdką – oznacz je ☆ przy fiszce.":filt==="hard"?"Brak trudnych fiszek – najpierw poćwicz całą talię.":filt==="due"?"Na teraz nic do powtórki 🎉 – fiszki wracają same: po kilku godzinach, jutro, za 3 dni, za tydzień i za miesiąc.":"Brak fiszek w tej talii.")); return; }
   // paczki po 5
   let packInfo=null;
   if(pack){ const packs=[]; for(let k=0;k<pool.length;k+=5) packs.push(pool.slice(k,k+5)); const PK="fc:packi:"+deck.id+":"+filt; const pi=(+Store.get(PK,0)||0)%packs.length; pool=packs[pi]; packInfo={pi,n:packs.length,PK}; }
@@ -6898,6 +6902,20 @@ function imper(v){ const inf=v.forms.split(",")[1].trim(); if(v.key==="dico") re
 const partOf0=p=>p==="1"?V48.slice(0,24):p==="2"?V48.slice(24):V48;
 // reguły tworzenia perfectum i supinum: I -avi, -atum · II -ui, -itum · IV -ivi, -itum; III – bez reguły
 const RUL={"1":["are","avi","atum","I kon. zwykle -avi, -atum"],"2":["ere","ui","itum","II kon. zwykle -ui, -itum"],"4":["ire","ivi","itum","IV kon. zwykle -ivi, -itum"]};
+// skojarzenia: polskie (czasem angielskie) słowa od tej samej formy – najczęściej od supinum – oraz znane sentencje
+const ASSOC={canto:"cantatum → kantata, kantor · „Cantate Domino” (Ps 96)",audio:"auditum → audytorium, audycja",lego:"lectum → lektura, lektor · „Tolle, lege” – bierz i czytaj (św. Augustyn)",
+ debeo:"debitum → debet (ile jesteś winny)",disco:"DI-dici – perfectum z podwojeniem pierwszej sylaby · „Docendo discimus” – ucząc, uczymy się",doceo:"doctum → doktor, doktryna, docent · „Docendo discimus”",
+ amo:"amatum → amator (ten, kto kocha)",laudo:"laudatum → laudacja · „Laudate Dominum”",narro:"narratum → narracja, narrator",tango:"tactum → kontakt, takt · te-TIGI – podwojenie",
+ mitto:"missum → misja, misjonarz, emisja",video:"visum → wizja, wiza · „Veni, vidi, vici”",sto:"statum → status, statua · „Stabat Mater” · ste-TI – podwojenie",dormio:"dormitum → dormitorium (sypialnia)",
+ sedeo:"sessum → sesja (siedzenie razem)",scribo:"scriptum → skrypt, manuskrypt, skryba",studeo:"student, studia (bez supinum)",specto:"spectatum → spektakl, inspektor",
+ intellego:"intellectum → intelekt, inteligencja",custodio:"custos → kustosz (stróż)",laboro:"laboratum → laboratorium · „Ora et labora”",respondeo:"responsum → psalm responsoryjny (odpowiedź ludu)",
+ saluto:"salutatum → salutować, salut",sentio:"sensum → sens, sentyment · „Sentire cum Ecclesia”",scio:"scitum → scjentyzm, ang. science · „Scio me nihil scire” (Sokrates)",dico:"dictum → dyktando, dyktator, edykt",
+ cogito:"„Cogito, ergo sum” (Kartezjusz)",vinco:"victum → wiktoria (zwycięstwo) · „Veni, vidi, vici”",vivo:"vixi → „vixit” na nagrobkach · victum jak od vinco!",duco:"ductum → akwedukt, produkt",
+ recito:"recitatum → recytacja",voco:"vocatum → wokacja, powołanie (vocatio) · „Multi sunt vocati, pauci vero electi” (Mt 22,14)",cognosco:"cognitum → incognito, kognitywny",habeo:"habitum → habit (to, co się „ma” na sobie)",
+ habito:"habitatum → habitat (miejsce zamieszkania)",gaudeo:"„Gaudeamus igitur”, niedziela Gaudete",vado:"„Vade retro, Satana”, vademecum (idź ze mną)",moneo:"monitum → monit, monitor (upominać, ostrzegać)",
+ iudico:"iudicatum → judykatura · „Nolite iudicare” (Mt 7,1)",puto:"computare → komputer (liczyć, myśleć)",curo:"curatum → kuracja, kurator",oro:"oratum → oracja, oratorium · „Ora et labora”, „Ora pro nobis”",
+ orno:"ornatum → ornat, ornament (to, co zdobi)",maneo:"MANSI, mansum → ang. mansion (dom, gdzie się zostaje) · „Manete in me” (J 15,4)",visito:"visitatum → wizyta, wizytacja",teneo:"tentum → tenor (głos, który „trzyma” melodię)",
+ clamo:"clamatum → reklama, proklamacja",colo:"cultum → kultura, kult, kolonia"};
 function excWhy(v){ const P=v.forms.split(",").map(s=>s.trim()); const inf=P[1], c=v.conj;
   if(v.key==="gaudeo") return "semideponens – perfectum w formie biernej: gavisus sum";
   if(c==="3") return "III koniugacja – perfectum i supinum bez reguły, trzeba znać";
@@ -6915,7 +6933,7 @@ function toggleStar(key){ const S=STARS(); S.has(key)?S.delete(key):S.add(key); 
 function starBtn(key){ const b=h("button",{type:"button",class:"btn sm ghost la48-star star-btn",title:"Oznacz gwiazdką – do nauki",style:"font-size:1em;padding:2px 8px"});
   const set=on=>{ b.textContent=on?"★":"☆"; b.classList.toggle("on",on); }; set(STARS().has(key));
   b.onclick=e=>{ e.stopPropagation(); set(toggleStar(key)); }; return b; }
-const partOf=p=>partOfC(p).filter(v=>{ const e=EXC(); return !e||(e===1?!!excWhy(v):e===3?STARS().has(v.key):!excWhy(v)); });
+const partOf=p=>partOfC(p).filter(v=>{ const e=EXC(); return !e||(e===1?!!excWhy(v):e===3?STARS().has(v.key):e===4?isDue((Store.get("la48:stats",{})||{})[v.key]):!excWhy(v)); });
 const say=t=>(typeof VOICE!=="undefined"&&VOICE.ok)?h("button",{class:"btn sm ghost","aria-label":"Posłuchaj",onclick:e=>{ e.stopPropagation(); VOICE.speakLatin(t); }},"🔊"):null;
 
 /* --- tabela z zasłanianiem kolumn --- */
@@ -6925,14 +6943,19 @@ function tableMode(el,part){ el.innerHTML=""; let hide=Store.get("la48:hide",{})
   const cell=(k,txt)=>hide[k]?h("td",{class:"la48-hid",title:"Kliknij, by odsłonić",onclick:e=>{ e.currentTarget.classList.remove("la48-hid"); e.currentTarget.textContent=txt; }},"···"):h("td",{},txt);
   el.append(h("p",{class:"muted small"},"Zasłoń kolumnę i odsłaniaj komórki kliknięciem – najszybsza samokontrola przed kolokwium."),tg,
     h("div",{class:"table-wrap"},h("table",{class:"nt la48"},h("thead",{},h("tr",{},h("th",{},"#"),h("th",{},"Formy podstawowe"),h("th",{},"Znaczenie"),h("th",{},"Kon."),h("th",{},"Th. praes."))),
-      h("tbody",{},partOf(part).map(v=>h("tr",{},h("td",{class:"mono",title:excWhy(v)||ruleTxt(v)},starBtn(v.key)," ",v.n,excWhy(v)?" ⚠":""),cell("forms",v.forms),cell("mean",v.mean),cell("conj",CN[v.conj]),cell("th",v.th)))))),
+      h("tbody",{},partOf(part).map(v=>h("tr",{},h("td",{class:"mono",title:(excWhy(v)||ruleTxt(v))+(ASSOC[v.key]?" · 💡 "+ASSOC[v.key]:"")},starBtn(v.key)," ",v.n,excWhy(v)?" ⚠":""),cell("forms",v.forms),cell("mean",v.mean),cell("conj",CN[v.conj]),cell("th",v.th)))))),
     h("p",{class:"small muted"},"Uwagi: ",V48.filter(v=>v.note&&partOf(part).includes(v)).map(v=>v.key+" – "+v.note).join(" · ")));
 }
 /* --- uzupełnij formy (jak na kolokwium) --- */
 // statystyka słówek (per czasownik): n – próby, b – błędy, s – seria dobrych z rzędu
 const STK="la48:stats";
 const stGet=()=>{ try{ return Store.get(STK,{})||{}; }catch(e){ return {}; } };
-function stLog(key,good){ const S=stGet(); const r=S[key]||{n:0,b:0,s:0}; r.n++; if(!good) r.b++; r.s=good?(r.s||0)+1:0; r.t=Date.now(); S[key]=r; Store.set(STK,S); }
+// powtórki w odstępach: dobrze → następny poziom (4 h, 1 dzień, 3 dni, tydzień, miesiąc); źle → od początku (do powtórki od razu)
+const SRS_IV=[4*36e5,864e5,3*864e5,7*864e5,30*864e5];
+function srsNext(r,good){ const now=Date.now(); if(good){ r.lv=Math.min((r.lv||0)+1,SRS_IV.length); r.due=now+SRS_IV[r.lv-1]; } else { r.lv=0; r.due=now; } }
+function srsTxt(r){ if(!r||!r.due) return ""; const d=r.due-Date.now(); if(d<=0) return "do powtórki teraz"; const hrs=d/36e5; return "następna powtórka: "+(hrs<20?"za "+Math.max(1,Math.round(hrs))+" h":hrs<36?"jutro":"za "+Math.round(hrs/24)+" dni"); }
+const isDue=r=>!!(r&&r.due&&r.due<=Date.now());
+function stLog(key,good){ const S=stGet(); const r=S[key]||{n:0,b:0,s:0}; r.n++; if(!good) r.b++; r.s=good?(r.s||0)+1:0; r.t=Date.now(); srsNext(r,good); S[key]=r; Store.set(STK,S); }
 function hardOf(key){ const r=stGet()[key]; if(!r||!r.n) return 0.5; const er=(r.b+0.5)/(r.n+1); return Math.max(0.05,er*(r.s>=3?0.5:1)); }
 // kolejność ważona trudnością: trudniejsze częściej na początku (losowanie Efraimidisa–Spirakisa)
 const byHard=a=>a.map(v=>({v,k:Math.pow(Math.random(),1/(0.2+3*hardOf(v.key)))})).sort((x,y)=>y.k-x.k).map(x=>x.v);
@@ -6942,7 +6965,7 @@ function fillMode(el,part,only,opt){ el.innerHTML=""; opt=opt||{};
     const PK="la48:packi:"+part+":"+CONJ()+":"+EXC(); const pi=(+Store.get(PK,0)||0)%packs.length;
     return fillMode(el,part,packs[pi],{pack:pi,packs:packs.length,PK,label:"📦 Paczka "+(pi+1)+"/"+packs.length+": "+packs[pi].map(v=>v.key).join(", ")}); } }
   const pool=only||partOf(part);
-  if(!pool.length){ el.append(h("p",{class:"muted"},EXC()===3?"Nie masz jeszcze słówek z gwiazdką – oznacz je ☆ w tabeli albo przy słówku w ćwiczeniu.":"Brak czasowników dla tego wyboru – zmień koniugację albo filtr słówek.")); return; }
+  if(!pool.length){ el.append(h("p",{class:"muted"},EXC()===4?"Na teraz nic do powtórki 🎉 – słówka wracają same: po kilku godzinach, jutro, za 3 dni, za tydzień i za miesiąc.":EXC()===3?"Nie masz jeszcze słówek z gwiazdką – oznacz je ☆ w tabeli albo przy słówku w ćwiczeniu.":"Brak czasowników dla tego wyboru – zmień koniugację albo filtr słówek.")); return; }
   // tura 1: wszystkie wg trudności + najtrudniejsze (często mylone) jeszcze raz w drugiej połowie
   let deck=byHard(pool.slice());
   if(!only){ const S=stGet(); const hard=pool.filter(v=>{ const r=S[v.key]; return r&&r.n>=2&&hardOf(v.key)>=0.45; });
@@ -6979,7 +7002,7 @@ function fillMode(el,part,only,opt){ el.innerHTML=""; opt=opt||{};
     const mean=h("input",{class:"input",placeholder:"znaczenie po polsku"}); const th=h("input",{class:"input",placeholder:"thema praesentis",autocomplete:"off",spellcheck:"false",autocapitalize:"off"});
     let conj=""; const cs=h("div",{class:"chips sm"},["1","2","3","4"].map(k=>h("button",{class:"chip","data-k":k,onclick:e=>{ conj=k; $$(".chip",cs).forEach(c=>c.classList.toggle("on",c.dataset.k===k)); }},CN[k]+" kon.")));
     const chk=h("button",{class:"btn pri"},"Sprawdź");
-    box.append(h("div",{class:"small muted"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+deck.length+" · nr "+v.n+" z listy"),h("div",{class:"q-prompt",style:"font-size:1.4em"},h("b",{},P[0]),say(v.forms),starBtn(v.key)),(()=>{ const r=stGet()[v.key]; return h("div",{class:"small mono"},r&&r.n?[h("span",{style:"color:var(--ok)"},"✓ "+(r.n-r.b)+" razy dobrze"),"  ·  ",h("span",{style:"color:var(--bad)"},"✗ "+r.b+" razy źle")]:h("span",{class:"muted"},"nowe słówko – jeszcze nie ćwiczone")); })(),
+    box.append(h("div",{class:"small muted"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+deck.length+" · nr "+v.n+" z listy"),h("div",{class:"q-prompt",style:"font-size:1.4em"},h("b",{},P[0]),say(v.forms),starBtn(v.key)),(()=>{ const r=stGet()[v.key]; return h("div",{class:"small mono"},r&&r.n?[h("span",{style:"color:var(--ok)"},"✓ "+(r.n-r.b)+((r.n-r.b)===1?" raz":" razy")+" dobrze"),"  ·  ",h("span",{style:"color:var(--bad)"},"✗ "+r.b+(r.b===1?" raz":" razy")+" źle"),...(srsTxt(r)?[h("span",{class:"muted"},"  ·  "+srsTxt(r))]:[])]:h("span",{class:"muted"},"nowe słówko – jeszcze nie ćwiczone")); })(),
       h("div",{class:"grid",style:"grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"},...ins.map(x=>x.i)),mean,h("div",{class:"row",style:"gap:8px;align-items:center"},cs,th),chk);
     setTimeout(()=>ins[0].i.focus(),30);
     let wrong=new Set(), done=false, head=null, nxt=null;
@@ -7001,6 +7024,7 @@ function fillMode(el,part,only,opt){ el.innerHTML=""; opt=opt||{};
       if(conj!==v.conj){ wrong.add("conj"); }
       head=h("div",{class:"feedback"},h("b",{},""),v.forms+" – "+v.mean+" – "+CN[v.conj]+" koniugacja – th. praes.: "+v.th+(v.note?" ("+v.note+")":"")); setHead();
       box.append(head,excWhy(v)?h("div",{class:"small"},"⚠ Wyjątek: "+excWhy(v)):h("div",{class:"small"},"✅ "+ruleTxt(v)),
+        ...(ASSOC[v.key]?[h("div",{class:"small"},"💡 Skojarzenie: "+ASSOC[v.key])]:[]),
         ...(conj!==v.conj?[h("div",{class:"small",style:"color:var(--bad)"},"Koniugacja: "+CN[v.conj]+(conj?" (zaznaczyłeś "+CN[conj]+")":" (nie zaznaczyłeś)"))]:[]),
         h("div",{class:"small muted"},"Twoje znaczenie: „"+(mean.value||"—")+"” – porównaj z: „"+v.mean+"”"));
       nxt=h("button",{class:"btn pri",onclick:finish},"Dalej →"); box.append(nxt); setTimeout(()=>nxt.focus(),0); };
@@ -7052,7 +7076,7 @@ function kolView(el){ el.innerHTML=""; let part=Store.get("la48:part","1"), mode
     ...[["","wszystkie"],["1","I"],["2","II"],["3","III"],["4","IV"]].map(([k,x])=>{ const n=partOf0(part).filter(v=>!k||v.conj===k).length; return h("button",{class:"chip sm"+(CONJ()===k?" on":""),onclick:()=>{ Store.set("la48:conj",k); kolView(el); }},x+" ("+n+")"); })):null;
   const exc=(mode==="tab"||mode==="fill")?h("div",{class:"stack",style:"gap:6px;margin-top:6px"},
     h("div",{class:"row",style:"gap:6px;align-items:center;flex-wrap:wrap"},h("span",{class:"small muted"},"Słówka:"),
-      ...[[0,"wszystkie ("+base.length+")"],[1,"⚠ tylko wyjątki ("+nEx+")"],[2,"✅ bez wyjątków ("+(base.length-nEx)+")"],[3,"⭐ oznaczone ("+base.filter(v=>STARS().has(v.key)).length+")"]].map(([k,x])=>h("button",{class:"chip sm"+(EXC()===k?" on":""),onclick:()=>{ Store.set("la48:exc",k); kolView(el); }},x))),
+      ...[[0,"wszystkie ("+base.length+")"],[1,"⚠ tylko wyjątki ("+nEx+")"],[2,"✅ bez wyjątków ("+(base.length-nEx)+")"],[3,"⭐ oznaczone ("+base.filter(v=>STARS().has(v.key)).length+")"],[4,"📅 do powtórki ("+base.filter(v=>isDue((Store.get("la48:stats",{})||{})[v.key])).length+")"]].map(([k,x])=>h("button",{class:"chip sm"+(EXC()===k?" on":""),onclick:()=>{ Store.set("la48:exc",k); kolView(el); }},x))),
     mode==="fill"?h("div",{class:"row",style:"gap:6px;align-items:center;flex-wrap:wrap"},h("span",{class:"small muted"},"Tryb:"),
       h("button",{class:"chip sm"+(!Store.get("la48:pack",0)?" on":""),onclick:()=>{ Store.set("la48:pack",0); kolView(el); }},"cała lista"),
       h("button",{class:"chip sm"+(Store.get("la48:pack",0)?" on":""),onclick:()=>{ Store.set("la48:pack",1); kolView(el); }},"📦 paczki po 5, w kółko")):null,
