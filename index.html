@@ -1344,6 +1344,8 @@ html.sp-lock,html.sp-lock body{overflow:hidden}
 @keyframes sf-sway{from{margin-left:-14px}to{margin-left:14px}}
 @media (prefers-reduced-motion:reduce){.season-fx{display:none}}
 
+
+.star-btn{color:var(--muted);line-height:1}.star-btn.on{color:#f2b705;border-color:#f2b705;text-shadow:0 0 1px rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
@@ -4284,7 +4286,7 @@ function fcRounds(el,decks,opts){
       else fin.append(h("button",{class:"btn pri",onclick:redo},"Jeszcze raz"));
       box.append(fin); return; }
     const card=order[i]; const f=card[dirs[dir][0]], b=card[dirs[dir][1]];
-    const st=h("button",{type:"button",class:"btn sm ghost",title:"Oznacz gwiazdką",style:"padding:2px 8px"},stars().has(card.id)?"★":"☆"); st.onclick=e=>{ e.stopPropagation(); st.textContent=toggleStar(card.id)?"★":"☆"; };
+    const st=h("button",{type:"button",class:"btn sm ghost star-btn",title:"Oznacz gwiazdką",style:"padding:2px 8px"}); const setSt=on=>{ st.textContent=on?"★":"☆"; st.classList.toggle("on",on); }; setSt(stars().has(card.id)); st.onclick=e=>{ e.stopPropagation(); setSt(toggleStar(card.id)); };
     const fl=h("div",{class:"flash"},h("div",{class:"row",style:"justify-content:space-between;align-self:stretch;flex-wrap:nowrap"},h("span",{class:"pill green fbox"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+order.length),st),
       h("div",{class:"front"+(String(f).length>80?" long":"")},f),...(card.extra&&dir===0?[h("div",{class:"small muted"},card.extra)]:[]));
     const acts=h("div",{class:"flash-acts"}); box.append(fl,acts);
@@ -6909,8 +6911,9 @@ const partOfC=p=>partOf0(p).filter(v=>!CONJ()||v.conj===CONJ());
 // ⭐ słówka oznaczone przez ciebie
 const STARS=()=>{ try{ return new Set(Store.get("la48:star",[])||[]); }catch(e){ return new Set(); } };
 function toggleStar(key){ const S=STARS(); S.has(key)?S.delete(key):S.add(key); Store.set("la48:star",[...S]); return S.has(key); }
-function starBtn(key){ const b=h("button",{type:"button",class:"btn sm ghost la48-star",title:"Oznacz gwiazdką – do nauki",style:"font-size:1em;padding:2px 8px"},STARS().has(key)?"★":"☆");
-  b.onclick=e=>{ e.stopPropagation(); b.textContent=toggleStar(key)?"★":"☆"; }; return b; }
+function starBtn(key){ const b=h("button",{type:"button",class:"btn sm ghost la48-star star-btn",title:"Oznacz gwiazdką – do nauki",style:"font-size:1em;padding:2px 8px"});
+  const set=on=>{ b.textContent=on?"★":"☆"; b.classList.toggle("on",on); }; set(STARS().has(key));
+  b.onclick=e=>{ e.stopPropagation(); set(toggleStar(key)); }; return b; }
 const partOf=p=>partOfC(p).filter(v=>{ const e=EXC(); return !e||(e===1?!!excWhy(v):e===3?STARS().has(v.key):!excWhy(v)); });
 const say=t=>(typeof VOICE!=="undefined"&&VOICE.ok)?h("button",{class:"btn sm ghost","aria-label":"Posłuchaj",onclick:e=>{ e.stopPropagation(); VOICE.speakLatin(t); }},"🔊"):null;
 
