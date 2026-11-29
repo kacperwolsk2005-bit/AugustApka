@@ -4291,7 +4291,7 @@ function fcRounds(el,decks,opts){
       box.append(fin); return; }
     const card=order[i]; const f=card[dirs[dir][0]], b=card[dirs[dir][1]];
     const st=h("button",{type:"button",class:"btn sm ghost star-btn",title:"Oznacz gwiazdką",style:"padding:2px 8px"}); const setSt=on=>{ st.textContent=on?"★":"☆"; st.classList.toggle("on",on); }; setSt(stars().has(card.id)); st.onclick=e=>{ e.stopPropagation(); setSt(toggleStar(card.id)); };
-    const fl=h("div",{class:"flash"},h("div",{class:"row",style:"justify-content:space-between;align-self:stretch;flex-wrap:nowrap"},h("span",{class:"pill green fbox"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+order.length),st),
+    st.style.cssText+=";position:absolute;top:10px;right:10px;z-index:2"; const fl=h("div",{class:"flash",style:"position:relative"},h("span",{class:"pill green fbox"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+order.length),st,
       h("div",{class:"front"+(String(f).length>80?" long":"")},f),...(card.extra&&dir===0?[h("div",{class:"small muted"},card.extra)]:[]),
       (()=>{ const r=stGet()[card.id]; return h("div",{class:"small mono"},r&&r.n?[h("span",{style:"color:var(--ok)"},"✓ "+(r.n-r.b)+" dobrze"),"  ·  ",h("span",{style:"color:var(--bad)"},"✗ "+r.b+" źle")]:h("span",{class:"muted"},"jeszcze nie ćwiczona")); })());
     const acts=h("div",{class:"flash-acts"}); box.append(fl,acts);
@@ -4300,16 +4300,16 @@ function fcRounds(el,decks,opts){
     if(typing){
       const inp=h("input",{class:"input",placeholder:"Wpisz odpowiedź i naciśnij Enter",autocomplete:"off",autocapitalize:"off",spellcheck:"false"});
       const chk=h("button",{class:"btn pri"},"Sprawdź"); let checked=false, okNow=false;
-      const doCheck=()=>{ if(checked) return; checked=true; okNow=answerMatches(inp.value,b);
+      const doCheck=()=>{ if(checked) return; checked=true; okNow=opts.match?opts.match(inp.value,b,card):answerMatches(inp.value,b);
         const fb=h("div",{class:"feedback "+(okNow?"ok":"bad")},okNow?"Dobrze!":"Poprawnie: "); const back=h("div",{class:"back"},fb,...(!okNow?[h("div",{},b)]:[])); fl.append(back);
         acts.innerHTML=""; const nx=h("button",{class:"btn pri",onclick:()=>finish(okNow)},"Dalej →");
         if(!okNow){ const other=deck.cards.find(x=>x!==card&&inp.value.trim()&&answerMatches(inp.value,x[dirs[dir][1]]));
-          const wl=other?["<b>"+esc(inp.value.trim())+"</b> pasuje do innej fiszki: <b>"+esc(String(other[dirs[dir][0]]))+"</b> → "+esc(String(other[dirs[dir][1]]))+"."]:String(b).length<=40?whyWrong(inp.value,String(b).split(/[;,/]| – | — /)[0]):[];
+          const wl=other?["<b>"+esc(inp.value.trim())+"</b> pasuje do innej fiszki: <b>"+esc(String(other[dirs[dir][0]]))+"</b> → "+esc(String(other[dirs[dir][1]]))+"."]:String(b).length<=40&&!card.alts?whyWrong(inp.value,String(b).split(/[;,/]| – | — /)[0]):[];
           if(wl.length) fl.append(whyBox(wl));
           const acc=h("button",{class:"btn sm ghost"},"✓ to literówka – uznaj");
           acc.onclick=()=>{ okNow=true; fb.className="feedback ok"; fb.textContent="Uznane (literówka) ✓"; acts.innerHTML=""; acts.append(nx); nx.focus(); };
           inp.disabled=true;
-          if(String(b).length<=60){ const gate=retypeGate(v=>answerMatches(v,b),()=>{ acts.append(nx); nx.focus(); }); acts.append(acc,gate); }
+          if(String(b).length<=60){ const gate=retypeGate(v=>opts.match?opts.match(v,b,card):answerMatches(v,b),()=>{ acts.append(nx); nx.focus(); }); acts.append(acc,gate); }
           else { acts.append(acc,nx); nx.focus(); } }
         else { acts.append(nx); nx.focus(); } };
       inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); doCheck(); } }); chk.onclick=doCheck;
@@ -4361,13 +4361,13 @@ function flashcardsView(el,decks,opts={}){
       const inp=h("input",{class:"input",id:"fc-typing",placeholder:"Wpisz odpowiedź i naciśnij Enter",autocomplete:"off",autocapitalize:"off",spellcheck:"false"});
       const chk=h("button",{class:"btn pri"},"Sprawdź");
       let checked=false; const doCheck=()=>{ if(checked) return; checked=true;
-        const ok=answerMatches(inp.value,b);
+        const ok=opts.match?opts.match(inp.value,b,card):answerMatches(inp.value,b);
         fl.append(h("div",{class:"back"},h("div",{class:"feedback "+(ok?"ok":"bad")},ok?"Dobrze!":"Poprawnie: "),!ok?h("div",{},b):null));
         acts.innerHTML=""; const nx=h("button",{class:"btn pri",onclick:()=>grade(ok)},"Dalej →");
         if(!ok){ const other=deck.cards.find(x=>x!==card&&inp.value.trim()&&answerMatches(inp.value,x[dirs[dir][1]]));
           const wl=other?["<b>"+esc(inp.value.trim())+"</b> pasuje do innej fiszki: <b>"+esc(String(other[dirs[dir][0]]))+"</b> → "+esc(String(other[dirs[dir][1]]))+"."]:String(b).length<=40?whyWrong(inp.value,String(b).split(/[;,/]| – | — /)[0]):[];
           if(wl.length) fl.append(whyBox(wl)); }
-        if(!ok&&String(b).length<=60){ inp.disabled=true; const gate=retypeGate(v=>answerMatches(v,b),()=>{ acts.append(nx); nx.focus(); }); acts.append(gate); }
+        if(!ok&&String(b).length<=60){ inp.disabled=true; const gate=retypeGate(v=>opts.match?opts.match(v,b,card):answerMatches(v,b),()=>{ acts.append(nx); nx.focus(); }); acts.append(gate); }
         else { acts.append(nx); nx.focus(); }
       };
       inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();doCheck();}});
@@ -14124,6 +14124,75 @@ window.WIDGET_UI=function(){
 window.WIDGET_SCRIPT=scriptFor;
 })();
 
+</script>
+<script>
+/* ===== Włoski – nowy układ (4 zakładki) + paczki (chunking) + zdania (inkorporacja) ===== */
+(function(){
+if(typeof MODULES==="undefined"||!MODULES.wloski||!window.IT_TEST) return;
+const T=MODULES.wloski.tabs, get=id=>T.find(t=>t.id===id);
+const old={}; ["poprawka","zlaciny","gramatyka","slowka","ucz","odmiana","cwiczenia","fiszki","liczby"].forEach(k=>old[k]=get(k));
+if(Object.values(old).some(x=>!x)) return;   // coś się zmieniło – nie ruszamy
+const {ALL,artDef,plural,conj}=IT_TEST; const withArt=(a,w)=>a.endsWith("'")?a+w:a+" "+w;
+const uniq=(arr,k)=>{ const m=new Map(); arr.forEach(x=>{ if(!m.has(k(x))) m.set(k(x),x); }); return [...m.values()]; };
+const pl1=m=>String(m).split(/[,(;]/)[0].trim();
+// --- czasowniki: imiesłów, posiłkowy, czas teraźniejszy (io) ---
+const PP={prendere:"preso",scrivere:"scritto",leggere:"letto",vedere:"visto",vivere:"vissuto",rispondere:"risposto",chiedere:"chiesto",chiudere:"chiuso",correre:"corso",decidere:"deciso",mettere:"messo",perdere:"perso",permettere:"permesso",piangere:"pianto",promettere:"promesso",ridere:"riso",rompere:"rotto",scendere:"sceso",spendere:"speso",vincere:"vinto",discutere:"discusso",accendere:"acceso",aprire:"aperto",offrire:"offerto",soffrire:"sofferto",coprire:"coperto",essere:"stato",fare:"fatto",dire:"detto",venire:"venuto",stare:"stato",dare:"dato",bere:"bevuto",rimanere:"rimasto",piacere:"piaciuto",benedire:"benedetto",conoscere:"conosciuto",crescere:"cresciuto",chiamarsi:"chiamato"};
+const ESS=new Set(["entrare","restare","tornare","arrivare","scendere","cadere","crescere","essere","andare","venire","stare","uscire","rimanere","salire","partire","piacere"]);
+const PRES={essere:"sono",avere:"ho",andare:"vado",fare:"faccio",dire:"dico",venire:"vengo",stare:"sto",dare:"do",potere:"posso",volere:"voglio",dovere:"devo",sapere:"so",uscire:"esco",bere:"bevo",rimanere:"rimango",tenere:"tengo",salire:"salgo",piacere:"piaccio",benedire:"benedico",chiamarsi:"mi chiamo"};
+const ISC=new Set(["finire","capire","preferire","pulire","spedire","costruire","restituire","obbedire","suggerire"]);
+const pp=w=>PP[w]||(w.endsWith("are")?w.slice(0,-3)+"ato":w.endsWith("ere")?w.slice(0,-3)+"uto":w.endsWith("ire")?w.slice(0,-3)+"ito":w);
+function past(w){ if(w==="chiamarsi") return ["mi sono chiamato","mi sono chiamata"]; if(w==="vivere") return ["ho vissuto","sono vissuto","sono vissuta"];
+  const p=pp(w); if(ESS.has(w)){ const st=p.slice(0,-1); return ["sono "+st+"o","sono "+st+"a"]; } return ["ho "+p]; }
+function pres(w){ if(PRES[w]) return PRES[w]; const t=ISC.has(w)?"isc":w.slice(-3); try{ const c=conj(w,t); return c&&c[0]; }catch(e){ return null; } }
+const NOUNS=uniq(ALL.filter(x=>x.type==="noun"&&(x.g==="m"||x.g==="f")&&/^[a-zàèéìòóù']+$/.test(x.w)),x=>x.w);
+const VERBS=uniq(ALL.filter(x=>x.type==="verb"),x=>x.w);
+const nounForms=x=>{ const sg=withArt(artDef(x.w,x.g),x.w); const p=x.pl||plural(x.w,x.g); const a=(x.g==="m"&&x.pl&&/a$/.test(p))?"le":artDef(p,x.g,true); return [sg,withArt(a,p)]; };
+const PREP=[["pensare a","myśleć o (kimś / czymś)"],["parlare di","mówić o (czymś)"],["parlare con","rozmawiać z (kimś)"],["giocare a","grać w (grę, np. w piłkę)"],["telefonare a","dzwonić do (kogoś)"],["cominciare a","zaczynać (coś robić)"],["provare a","próbować (coś zrobić)"],["imparare a","uczyć się (coś robić)"],["insegnare a","uczyć (kogoś)"],["decidere di","zdecydować się (coś zrobić)"],["finire di","skończyć (coś robić)"],["sperare di","mieć nadzieję, że (sam coś zrobię)"],["credere in","wierzyć w (Boga)"],["rispondere a","odpowiadać (komuś / na pytanie)"],["chiedere a","pytać / prosić (kogoś)"],["ringraziare per","dziękować za (coś)"],["pregare per","modlić się za (kogoś)"],["entrare in","wchodzić do (pomieszczenia)"],["uscire da","wychodzić z (domu)"],["partire per","wyjeżdżać do (miasta, kraju)"],["venire da","przychodzić / pochodzić z (miejsca)"],["abitare a","mieszkać w (mieście)"],["abitare in","mieszkać w (kraju)"],["andare a","jechać do (miasta, np. do Rzymu)"],["andare in","jechać do (kraju, np. do Włoch)"],["piacere a","podobać się (komuś)"],["servire a","służyć do (czegoś)"],
+  ["aspettare (bez przyimka!)","czekać na (kogoś)"],["ascoltare (bez przyimka!)","słuchać (czegoś)"],["cercare (bez przyimka!)","szukać (czegoś)"],["guardare (bez przyimka!)","patrzeć na (coś)"]];
+// dopasowanie całej paczki: interpunkcja i myślniki nie mają znaczenia, ale trzeba wpisać wszystko
+const nx=s=>norm(String(s||"")).replace(/[,;.–—→\-]/g," ").replace(/\s+/g," ").trim();
+const match=(g,b,card)=>card&&card.alts?card.alts.some(a=>nx(a)===nx(g)):answerMatches(g,b);
+function chunkDecks(){ return [
+  {id:"itc:noun",name:"Rzeczownik: rodzajnik + l. poj. i l. mn.",cards:NOUNS.map(x=>{ const [s,p]=nounForms(x); return {id:"n:"+x.w,front:pl1(x.m),extra:"wpisz: rodzajnik + l. poj., rodzajnik + l. mn.",back:s+", "+p,alts:[s+" "+p]}; })},
+  {id:"itc:verb",name:"Czasownik: passato prossimo (posiłkowy + imiesłów)",cards:VERBS.map(x=>{ const P=past(x.w); return {id:"v:"+x.w,front:pl1(x.m)+" → "+x.w,extra:"passato prossimo, ja (io): posiłkowy + imiesłów",back:P.join(" / "),alts:P}; })},
+  {id:"itc:prep",name:"Czasownik + przyimek",cards:PREP.map(([it,p])=>({id:"p:"+it,front:p,extra:"czasownik z przyimkiem",back:it}))},
+  {id:"itc:phr",name:"Gotowe zwroty",cards:uniq(ALL.filter(x=>x.type==="phrase"&&/\s/.test(x.w)),x=>x.w).map(x=>({id:"f:"+x.w,front:x.m,back:x.w}))}]; }
+function sentDecks(){ return [
+  {id:"iti:noun",name:"Rzeczowniki w zdaniu",cards:NOUNS.flatMap(x=>{ const [s,p]=nounForms(x), m=pl1(x.m); return [{id:"s:"+x.w,front:"To jest ___ ("+m+").",extra:"wpisz po włosku z rodzajnikiem",back:s,alts:[s]},{id:"p:"+x.w,front:"Tam są ___ ("+m+" – l. mn.).",extra:"wpisz po włosku z rodzajnikiem",back:p,alts:[p]}]; })},
+  {id:"iti:pres",name:"Czasowniki: teraz (ja)",cards:VERBS.map(x=>({x,f:pres(x.w)})).filter(o=>o.f).map(({x,f})=>({id:"t:"+x.w,front:"Codziennie ___ ("+pl1(x.m)+" – ja).",extra:x.w,back:f,alts:[f]}))},
+  {id:"iti:past",name:"Czasowniki: wczoraj (ja)",cards:VERBS.map(x=>{ const P=past(x.w); return {id:"w:"+x.w,front:"Wczoraj ___ ("+pl1(x.m)+" – ja).",extra:x.w,back:P.join(" / "),alts:P}; })}]; }
+// podzakładki
+function subTabs(key,subs){ return el=>{ el.innerHTML=""; let cur=Store.get("wl:sub:"+key,subs[0].id); if(!subs.find(s=>s.id===cur)) cur=subs[0].id;
+  const nav=h("div",{class:"chips",style:"margin-bottom:12px"},subs.map(s=>h("button",{class:"chip","data-k":s.id,onclick:()=>{ Store.set("wl:sub:"+key,s.id); draw(s.id); }},s.label)));
+  const body=h("div"); el.append(nav,body);
+  function draw(id){ $$(".chip",nav).forEach(c=>c.classList.toggle("on",c.dataset.k===id)); const s=subs.find(x=>x.id===id); body.innerHTML=""; const inner=h("div"); if(s.hint) body.append(h("p",{class:"small muted",style:"margin:0 0 10px"},s.hint)); body.append(inner); s.render(inner); }
+  draw(cur); }; }
+const FC={allowTyping:false,typing:true,dirs:[["front","back","polski → włoski"]],match};
+T.length=0;
+T.push(
+ {id:"gramatyka",label:"📘 Gramatyka",render:subTabs("gram",[
+   {id:"lekcje",label:"Lekcje",render:old.gramatyka.render},
+   {id:"liczby",label:"🔢 Liczebniki",render:old.liczby.render},
+   {id:"zlaciny",label:"🏛 Z łaciny",hint:"Jak z łacińskiego słowa zrobić włoskie – czasowniki z listy 48 i ich włoscy potomkowie.",render:old.zlaciny.render}])},
+ {id:"slowka",label:"📖 Słówka",render:old.slowka.render},
+ {id:"ucz",label:"🧠 Ucz się",render:subTabs("ucz",[
+   {id:"fiszki",label:"🔁 Słówka",hint:"Fiszki ze słówkami. Błędne wracają w turach, trudne częściej, 📅 powtórki w odstępach, ⭐ gwiazdki, 📦 paczki po 5.",render:old.fiszki.render},
+   {id:"paczki",label:"🧩 Paczki",hint:"Uczysz się tego, co zawsze idzie razem: rzeczownik z rodzajnikiem i liczbą mnogą (il libro, i libri), czasownik z posiłkowym i imiesłowem (sono andato), czasownik z przyimkiem (pensare a) i gotowe zwroty. Wpisz całą paczkę – przecinki nie mają znaczenia.",render:x=>flashcardsView(x,chunkDecks(),FC)},
+   {id:"zdania",label:"💬 W zdaniach",hint:"Inkorporacja: polskie zdanie z luką, w którą wpisujesz włoskie słowo w odpowiedniej formie – z rodzajnikiem albo odmienione. Tak słowo od razu „pracuje” w zdaniu.",render:x=>flashcardsView(x,sentDecks(),FC)},
+   {id:"wpis",label:"✍️ Wpisywanie z podpowiedziami",hint:"Wcześniejszy tryb nauki: wpisujesz słówko po włosku, a przy błędzie dostajesz podpowiedzi.",render:old.ucz.render}])},
+ {id:"cwiczenia",label:"✏️ Ćwiczenia",render:subTabs("cw",[
+   {id:"cw",label:"Ćwiczenia gramatyczne",render:old.cwiczenia.render},
+   {id:"odmiana",label:"🔁 Odmiana czasowników",hint:"Wpisz czasownik i zobacz jego odmianę albo wylosuj regularny.",render:old.odmiana.render},
+   {id:"archiwum",label:"📁 Kolokwium 3.11 (archiwum)",render:old.poprawka.render}])}
+);
+// stare adresy zakładek → nowe miejsca
+const AL={fiszki:["ucz","ucz","fiszki"],odmiana:["cwiczenia","cw","odmiana"],liczby:["gramatyka","gram","liczby"],zlaciny:["gramatyka","gram","zlaciny"],poprawka:["cwiczenia","cw","archiwum"]};
+const FIRST={gramatyka:["gram","lekcje"],cwiczenia:["cw","cw"]};
+const t0=Store.get("tab:wloski",""); if(AL[t0]){ Store.set("wl:sub:"+AL[t0][1],AL[t0][2]); Store.set("tab:wloski",AL[t0][0]); }
+const G0=window.go; window.go=function(id,tab){ if(id==="wloski"&&tab){ if(AL[tab]){ Store.set("wl:sub:"+AL[tab][1],AL[tab][2]); tab=AL[tab][0]; } else if(FIRST[tab]) Store.set("wl:sub:"+FIRST[tab][0],FIRST[tab][1]); } return G0.apply(this,[id,tab,...[].slice.call(arguments,2)]); };
+window.IT_CHUNK={chunkDecks,sentDecks,past,pres,nounForms};
+try{ if(location.hash.slice(1)==="wloski"&&typeof render==="function") render(); }catch(e){}
+})();
 </script>
 </body>
 </html>
