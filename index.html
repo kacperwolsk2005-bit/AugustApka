@@ -4222,8 +4222,102 @@ const Leitner = {
 };
 
 /* Widok fiszek: decks = [{id,name,cards}], opts: {typing:boolean, dirs:[["front","back","LA → PL"],...]} */
+/* ---------- fiszki: tryb „tury” (domyślny) – tury z błędnymi, statystyka (trudne częściej), gwiazdki, paczki po 5, uznawanie literówek ---------- */
+function fcModeRow(el,decks,opts){ const m=Store.get("fc:mode","tury");
+  return h("div",{class:"row",style:"gap:6px;align-items:center;flex-wrap:wrap"},h("span",{class:"small muted"},"Sposób nauki:"),
+    h("button",{class:"chip sm"+(m==="tury"?" on":""),onclick:()=>{ Store.set("fc:mode","tury"); flashcardsView(el,decks,opts); }},"🔁 Tury (błędne wracają)"),
+    h("button",{class:"chip sm"+(m==="kosz"?" on":""),onclick:()=>{ Store.set("fc:mode","kosz"); flashcardsView(el,decks,opts); }},"🗂 5 koszyków")); }
+function fcRounds(el,decks,opts){
+  el.innerHTML="";
+  const dirs=opts.dirs||[["front","back","Pojęcie → definicja"],["back","front","Definicja → pojęcie"]];
+  let deck=decks.find(d=>d.id===Store.get("fc:deck:"+decks[0].id,""))||decks[0];
+  let dir=(+Store.get("fc:dir",0)||0)%dirs.length;
+  let typing=opts.allowTyping?!!Store.get("fc:typing",!!opts.typing):!!opts.typing;
+  const SK=()=>"fcst:"+deck.id, STK=()=>"fcstar:"+deck.id;
+  const stGet=()=>{ try{ return Store.get(SK(),{})||{}; }catch(e){ return {}; } };
+  const stLog=(id,good)=>{ const S=stGet(); const r=S[id]||{n:0,b:0,s:0}; r.n++; if(!good) r.b++; r.s=good?(r.s||0)+1:0; S[id]=r; Store.set(SK(),S); };
+  const hardOf=id=>{ const r=stGet()[id]; if(!r||!r.n) return 0.5; const er=(r.b+0.5)/(r.n+1); return Math.max(0.05,er*(r.s>=3?0.5:1)); };
+  const byHard=a=>a.map(v=>({v,k:Math.pow(Math.random(),1/(0.2+3*hardOf(v.id)))})).sort((x,y)=>y.k-x.k).map(x=>x.v);
+  const stars=()=>{ try{ return new Set(Store.get(STK(),[])||[]); }catch(e){ return new Set(); } };
+  const toggleStar=id=>{ const S=stars(); S.has(id)?S.delete(id):S.add(id); Store.set(STK(),[...S]); return S.has(id); };
+  const filt=Store.get("fc:filter","all"), pack=!!Store.get("fc:pack",0);
+  const S0=stGet(); const hardList=deck.cards.filter(c=>S0[c.id]&&S0[c.id].b>0).sort((a,b)=>hardOf(b.id)-hardOf(a.id)).slice(0,15);
+  let pool=filt==="star"?deck.cards.filter(c=>stars().has(c.id)):filt==="hard"?hardList:deck.cards.slice();
+  const redo=()=>fcRounds(el,decks,opts);
+  // nagłówek
+  const deckSel=decks.length>1?h("select",{class:"input",onchange:e=>{ Store.set("fc:deck:"+decks[0].id,e.target.value); redo(); }},decks.map(d=>h("option",{value:d.id},d.name+" ("+d.cards.length+")"))):null; if(deckSel) deckSel.value=deck.id;
+  const dirBtn=h("button",{class:"btn sm",onclick:()=>{ Store.set("fc:dir",(dir+1)%dirs.length); redo(); }},"Kierunek: "+dirs[dir][2]);
+  const typeBtn=opts.allowTyping?h("button",{class:"btn sm",onclick:()=>{ Store.set("fc:typing",!typing); redo(); }},typing?"Tryb: wpisuję":"Tryb: odsłaniam"):null;
+  const chip=(on,txt,fn)=>h("button",{class:"chip sm"+(on?" on":""),onclick:fn},txt);
+  const nStar=deck.cards.filter(c=>stars().has(c.id)).length;
+  const filtRow=h("div",{class:"row",style:"gap:6px;align-items:center;flex-wrap:wrap"},h("span",{class:"small muted"},"Fiszki:"),
+    chip(filt==="all","wszystkie ("+deck.cards.length+")",()=>{ Store.set("fc:filter","all"); redo(); }),
+    chip(filt==="star","⭐ oznaczone ("+nStar+")",()=>{ Store.set("fc:filter","star"); redo(); }),
+    chip(filt==="hard","🎯 najtrudniejsze ("+hardList.length+")",()=>{ Store.set("fc:filter","hard"); redo(); }));
+  const packRow=h("div",{class:"row",style:"gap:6px;align-items:center;flex-wrap:wrap"},h("span",{class:"small muted"},"Porcje:"),
+    chip(!pack,"cała talia",()=>{ Store.set("fc:pack",0); redo(); }),chip(pack,"📦 paczki po 5, w kółko",()=>{ Store.set("fc:pack",1); redo(); }));
+  const tried=deck.cards.filter(c=>S0[c.id]&&S0[c.id].n).sort((a,b)=>hardOf(b.id)-hardOf(a.id));
+  const statsEl=tried.length?h("details",{class:"card small"},h("summary",{},h("b",{},"📊 Twoje statystyki"),h("span",{class:"muted"}," – najtrudniejsze na górze")),
+    h("div",{class:"stack",style:"gap:3px;margin-top:6px"},tried.slice(0,12).map(c=>{ const r=S0[c.id]; return h("div",{class:"row",style:"justify-content:space-between;gap:8px;flex-wrap:nowrap"},h("span",{},String(c.front).slice(0,60)),h("span",{class:"mono muted",style:"white-space:nowrap"},r.b+" ✗ / "+r.n+(r.s>=3?" · ✓"+r.s:""))); })),
+    h("p",{class:"muted",style:"margin:6px 0 0"},"Fiszki, które ci nie idą, pojawiają się częściej i wcześniej. Po 3 dobrych z rzędu fiszka „uspokaja się”.")):null;
+  const box=h("div",{class:"stack"});
+  el.append(fcModeRow(el,decks,opts),h("div",{class:"row"},deckSel,dirBtn,typeBtn),filtRow,packRow,...(statsEl?[statsEl]:[]),h("div",{style:"height:6px"}),box);
+  if(!pool.length){ box.append(h("div",{class:"empty"},filt==="star"?"Nie masz jeszcze fiszek z gwiazdką – oznacz je ☆ przy fiszce.":filt==="hard"?"Brak trudnych fiszek – najpierw poćwicz całą talię.":"Brak fiszek w tej talii.")); return; }
+  // paczki po 5
+  let packInfo=null;
+  if(pack){ const packs=[]; for(let k=0;k<pool.length;k+=5) packs.push(pool.slice(k,k+5)); const PK="fc:packi:"+deck.id+":"+filt; const pi=(+Store.get(PK,0)||0)%packs.length; pool=packs[pi]; packInfo={pi,n:packs.length,PK}; }
+  let order=byHard(pool.slice());
+  if(!pack&&filt==="all"){ const hard=pool.filter(c=>{ const r=S0[c.id]; return r&&r.n>=2&&hardOf(c.id)>=0.45; }).slice(0,8);
+    hard.forEach(c=>{ const from=Math.ceil(order.length/2); order.splice(from+Math.floor(Math.random()*(order.length-from+1)),0,c); }); }
+  let i=0, round=1, retry=[], okR=0, seenR=new Set(), log=[];
+  if(packInfo) box.before(h("p",{class:"small muted",style:"margin:0"},"📦 Paczka "+(packInfo.pi+1)+"/"+packInfo.n+" – ucz się, aż wszystkie wyjdą, potem następna."));
+  (function next(){ box.innerHTML="";
+    if(i>=order.length){ log.push({ok:okR,n:seenR.size});
+      if(retry.length){ const list=retry.slice(); round++; order=byHard(list); retry=[]; i=0; okR=0; seenR=new Set();
+        const g=h("button",{class:"btn pri"},"Zaczynam turę "+round+" →"); g.onclick=next;
+        box.append(h("div",{class:"card stack"},h("h3",{style:"margin:0"},"Tura "+(round-1)+": "+log[log.length-1].ok+"/"+log[log.length-1].n),h("p",{style:"margin:0"},"Teraz tura "+round+" – tylko fiszki, które nie wyszły ("+list.length+")."),g));
+        setTimeout(()=>g.focus(),30); return; }
+      const fin=h("div",{class:"card stack"},h("h3",{style:"margin:0"},round===1?"Wynik: "+log[0].ok+"/"+log[0].n+(log[0].ok===log[0].n?" – bezbłędnie! 🎉":""):"Wszystkie fiszki wyszły – po "+round+" turach 🎉"),
+        ...(round>1?[h("p",{class:"small muted",style:"margin:0"},log.map((r,k)=>"Tura "+(k+1)+": "+r.ok+"/"+r.n).join(" · "))]:[]));
+      if(packInfo){ const nb=h("button",{class:"btn pri",onclick:()=>{ Store.set(packInfo.PK,(packInfo.pi+1)%packInfo.n); redo(); }},packInfo.pi+1<packInfo.n?"Następna paczka ("+(packInfo.pi+2)+"/"+packInfo.n+") →":"Od początku – paczka 1 →");
+        fin.append(h("div",{class:"row"},nb,h("button",{class:"btn ghost",onclick:redo},"Powtórz tę paczkę"))); setTimeout(()=>nb.focus(),30); }
+      else fin.append(h("button",{class:"btn pri",onclick:redo},"Jeszcze raz"));
+      box.append(fin); return; }
+    const card=order[i]; const f=card[dirs[dir][0]], b=card[dirs[dir][1]];
+    const st=h("button",{type:"button",class:"btn sm ghost",title:"Oznacz gwiazdką",style:"padding:2px 8px"},stars().has(card.id)?"★":"☆"); st.onclick=e=>{ e.stopPropagation(); st.textContent=toggleStar(card.id)?"★":"☆"; };
+    const fl=h("div",{class:"flash"},h("div",{class:"row",style:"justify-content:space-between;align-self:stretch;flex-wrap:nowrap"},h("span",{class:"pill green fbox"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+order.length),st),
+      h("div",{class:"front"+(String(f).length>80?" long":"")},f),...(card.extra&&dir===0?[h("div",{class:"small muted"},card.extra)]:[]));
+    const acts=h("div",{class:"flash-acts"}); box.append(fl,acts);
+    let done=false; const finish=ok=>{ if(done) return; done=true; stLog(card.id,ok); try{ Leitner.move(deck.id,card.id,ok); }catch(e){}
+      if(!seenR.has(card.id)){ seenR.add(card.id); if(ok) okR++; } if(!ok&&!retry.includes(card)) retry.push(card); i++; next(); };
+    if(typing){
+      const inp=h("input",{class:"input",placeholder:"Wpisz odpowiedź i naciśnij Enter",autocomplete:"off",autocapitalize:"off",spellcheck:"false"});
+      const chk=h("button",{class:"btn pri"},"Sprawdź"); let checked=false, okNow=false;
+      const doCheck=()=>{ if(checked) return; checked=true; okNow=answerMatches(inp.value,b);
+        const fb=h("div",{class:"feedback "+(okNow?"ok":"bad")},okNow?"Dobrze!":"Poprawnie: "); const back=h("div",{class:"back"},fb,...(!okNow?[h("div",{},b)]:[])); fl.append(back);
+        acts.innerHTML=""; const nx=h("button",{class:"btn pri",onclick:()=>finish(okNow)},"Dalej →");
+        if(!okNow){ const other=deck.cards.find(x=>x!==card&&inp.value.trim()&&answerMatches(inp.value,x[dirs[dir][1]]));
+          const wl=other?["<b>"+esc(inp.value.trim())+"</b> pasuje do innej fiszki: <b>"+esc(String(other[dirs[dir][0]]))+"</b> → "+esc(String(other[dirs[dir][1]]))+"."]:String(b).length<=40?whyWrong(inp.value,String(b).split(/[;,/]| – | — /)[0]):[];
+          if(wl.length) fl.append(whyBox(wl));
+          const acc=h("button",{class:"btn sm ghost"},"✓ to literówka – uznaj");
+          acc.onclick=()=>{ okNow=true; fb.className="feedback ok"; fb.textContent="Uznane (literówka) ✓"; acts.innerHTML=""; acts.append(nx); nx.focus(); };
+          inp.disabled=true;
+          if(String(b).length<=60){ const gate=retypeGate(v=>answerMatches(v,b),()=>{ acts.append(nx); nx.focus(); }); acts.append(acc,gate); }
+          else { acts.append(acc,nx); nx.focus(); } }
+        else { acts.append(nx); nx.focus(); } };
+      inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); doCheck(); } }); chk.onclick=doCheck;
+      acts.append(h("div",{class:"row",style:"width:100%;max-width:520px"},inp,chk)); setTimeout(()=>inp.focus(),30);
+    } else {
+      const show=h("button",{class:"btn pri"},"Pokaż odpowiedź");
+      show.onclick=()=>{ fl.append(h("div",{class:"back",html:esc(b)})); acts.innerHTML="";
+        const no=h("button",{class:"btn bad",onclick:()=>finish(false)},"✗ Nie wiedziałem"), yes=h("button",{class:"btn ok",onclick:()=>finish(true)},"✓ Wiedziałem"); acts.append(no,yes); yes.focus(); };
+      acts.append(show); setTimeout(()=>show.focus(),30);
+    }
+  })();
+}
 function flashcardsView(el,decks,opts={}){
   el.innerHTML="";
+  if(Store.get("fc:mode","tury")==="tury") return fcRounds(el,decks,opts);
   let deck=decks[0], onlyBox=0, card=null, shown=false, dir=0, typing=!!opts.typing, lastId=null, streak=0;
   const dirs=opts.dirs||[["front","back","Pojęcie → definicja"],["back","front","Definicja → pojęcie"]];
   const head=h("div",{class:"stack"});
@@ -4235,7 +4329,7 @@ function flashcardsView(el,decks,opts={}){
   const boxesEl=h("div",{class:"boxes"});
   const cardEl=h("div");
   const info=h("p",{class:"small muted"},"Zasada 5 koszyków: dobra odpowiedź przenosi fiszkę do następnego koszyka, zła – cofa o jeden koszyk niżej. Fiszki z niższych koszyków pojawiają się częściej. Kliknij koszyk, żeby ćwiczyć tylko z niego.");
-  head.append(h("div",{class:"row"},deckSel,dirBtn,typeBtn,resetBtn),boxesEl,info);
+  head.append(fcModeRow(el,decks,opts),h("div",{class:"row"},deckSel,dirBtn,typeBtn,resetBtn),boxesEl,info);
   el.append(head,h("div",{style:"height:14px"}),cardEl);
   function renderBoxes(){
     const c=Leitner.counts(deck.id,deck.cards); const max=Math.max(1,...c);
