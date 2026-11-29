@@ -6975,7 +6975,7 @@ function fillMode(el,part,only,opt){ el.innerHTML=""; opt=opt||{};
     const v=deck[i]; const P=v.forms.split(",").map(s=>s.trim());
     const ins=[["Bezokolicznik",P[1]],["Perfectum",P[2]],["Supinum",P[3]||"—"]].map(([l,a])=>({l,a,i:h("input",{class:"input",autocomplete:"off",spellcheck:"false",autocapitalize:"off",placeholder:l})}));
     if(v.key==="gaudeo"){ ins.length=2; ins[1].l="Perfectum (forma bierna)"; ins[1].a="gavisus sum"; }
-    const mean=h("input",{class:"input",placeholder:"znaczenie po polsku"}); const th=h("input",{class:"input",placeholder:"thema praesentis, np. canta-",autocomplete:"off",spellcheck:"false",autocapitalize:"off"});
+    const mean=h("input",{class:"input",placeholder:"znaczenie po polsku"}); const th=h("input",{class:"input",placeholder:"thema praesentis",autocomplete:"off",spellcheck:"false",autocapitalize:"off"});
     let conj=""; const cs=h("div",{class:"chips sm"},["1","2","3","4"].map(k=>h("button",{class:"chip","data-k":k,onclick:e=>{ conj=k; $$(".chip",cs).forEach(c=>c.classList.toggle("on",c.dataset.k===k)); }},CN[k]+" kon.")));
     const chk=h("button",{class:"btn pri"},"Sprawdź");
     box.append(h("div",{class:"small muted"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+deck.length+" · nr "+v.n+" z listy"),h("div",{class:"q-prompt",style:"font-size:1.4em"},h("b",{},P[0]),say(v.forms),starBtn(v.key)),
