@@ -6956,7 +6956,7 @@ function fillMode(el,part,only,opt){ el.innerHTML=""; opt=opt||{};
   const hardBtn=!only&&opt.pack==null&&top.length?h("button",{class:"btn sm",onclick:()=>fillMode(el,part,top)},"🎯 Ćwicz najtrudniejsze ("+top.length+")"):null;
   const box=h("div",{class:"card stack"});
   el.append(h("p",{class:"muted small"},opt.label?opt.label+" – ucz się, aż wszystkie wyjdą, potem następna paczka.":only?"🎯 Tylko twoje najtrudniejsze słówka.":"Jak na kolokwium: podana 1. forma – wpisz pozostałe formy podstawowe, znaczenie, koniugację i thema praesentis. Brak formy wpisz jako „—” albo zostaw puste. Błędne wracają w osobnej turze, aż wszystkie wyjdą."),
-    h("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},hardBtn,only&&opt.pack==null?h("button",{class:"btn sm ghost",onclick:()=>fillMode(el,part)},"← Wszystkie"):null),...(opt.pack!=null||!stats?[]:[stats]),box);
+    h("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},hardBtn,only&&opt.pack==null?h("button",{class:"btn sm ghost",onclick:()=>fillMode(el,part)},"← Wszystkie"):null),...(!stats?[]:[stats]),box);
   (function next(){ box.innerHTML="";
     if(i>=deck.length){
       log.push({round,ok:okR,n:seenR.size});
