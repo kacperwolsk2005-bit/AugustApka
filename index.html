@@ -4260,7 +4260,7 @@ function fcRounds(el,decks,opts){
     chip(!pack,"cała talia",()=>{ Store.set("fc:pack",0); redo(); }),chip(pack,"📦 paczki po 5, w kółko",()=>{ Store.set("fc:pack",1); redo(); }));
   const tried=deck.cards.filter(c=>S0[c.id]&&S0[c.id].n).sort((a,b)=>hardOf(b.id)-hardOf(a.id));
   const statsEl=tried.length?h("details",{class:"card small"},h("summary",{},h("b",{},"📊 Twoje statystyki"),h("span",{class:"muted"}," – najtrudniejsze na górze")),
-    h("div",{class:"stack",style:"gap:3px;margin-top:6px"},tried.slice(0,12).map(c=>{ const r=S0[c.id]; return h("div",{class:"row",style:"justify-content:space-between;gap:8px;flex-wrap:nowrap"},h("span",{},String(c.front).slice(0,60)),h("span",{class:"mono muted",style:"white-space:nowrap"},r.b+" ✗ / "+r.n+(r.s>=3?" · ✓"+r.s:""))); })),
+    h("div",{class:"stack",style:"gap:3px;margin-top:6px;max-height:320px;overflow:auto"},tried.map(c=>{ const r=S0[c.id]; return h("div",{class:"row",style:"justify-content:space-between;gap:8px;flex-wrap:nowrap"},h("span",{},String(c.front).slice(0,60)),h("span",{class:"mono",style:"white-space:nowrap"},h("span",{style:"color:var(--ok)"},"✓ "+(r.n-r.b)),"  ",h("span",{style:"color:var(--bad)"},"✗ "+r.b),r.s>=3?h("span",{class:"muted"}," · seria "+r.s):"")); })),
     h("p",{class:"muted",style:"margin:6px 0 0"},"Fiszki, które ci nie idą, pojawiają się częściej i wcześniej. Po 3 dobrych z rzędu fiszka „uspokaja się”.")):null;
   const box=h("div",{class:"stack"});
   el.append(fcModeRow(el,decks,opts),h("div",{class:"row"},deckSel,dirBtn,typeBtn),filtRow,packRow,...(statsEl?[statsEl]:[]),h("div",{style:"height:6px"}),box);
@@ -4288,7 +4288,8 @@ function fcRounds(el,decks,opts){
     const card=order[i]; const f=card[dirs[dir][0]], b=card[dirs[dir][1]];
     const st=h("button",{type:"button",class:"btn sm ghost star-btn",title:"Oznacz gwiazdką",style:"padding:2px 8px"}); const setSt=on=>{ st.textContent=on?"★":"☆"; st.classList.toggle("on",on); }; setSt(stars().has(card.id)); st.onclick=e=>{ e.stopPropagation(); setSt(toggleStar(card.id)); };
     const fl=h("div",{class:"flash"},h("div",{class:"row",style:"justify-content:space-between;align-self:stretch;flex-wrap:nowrap"},h("span",{class:"pill green fbox"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+order.length),st),
-      h("div",{class:"front"+(String(f).length>80?" long":"")},f),...(card.extra&&dir===0?[h("div",{class:"small muted"},card.extra)]:[]));
+      h("div",{class:"front"+(String(f).length>80?" long":"")},f),...(card.extra&&dir===0?[h("div",{class:"small muted"},card.extra)]:[]),
+      (()=>{ const r=stGet()[card.id]; return h("div",{class:"small mono"},r&&r.n?[h("span",{style:"color:var(--ok)"},"✓ "+(r.n-r.b)+" dobrze"),"  ·  ",h("span",{style:"color:var(--bad)"},"✗ "+r.b+" źle")]:h("span",{class:"muted"},"jeszcze nie ćwiczona")); })());
     const acts=h("div",{class:"flash-acts"}); box.append(fl,acts);
     let done=false; const finish=ok=>{ if(done) return; done=true; stLog(card.id,ok); try{ Leitner.move(deck.id,card.id,ok); }catch(e){}
       if(!seenR.has(card.id)){ seenR.add(card.id); if(ok) okR++; } if(!ok&&!retry.includes(card)) retry.push(card); i++; next(); };
@@ -6951,7 +6952,7 @@ function fillMode(el,part,only,opt){ el.innerHTML=""; opt=opt||{};
   const S=stGet(); const tried=pool.filter(v=>S[v.key]&&S[v.key].n).sort((a,b)=>hardOf(b.key)-hardOf(a.key));
   const top=tried.filter(v=>S[v.key].b>0).slice(0,10);
   const stats=tried.length?h("details",{class:"card small"},h("summary",{},h("b",{},"📊 Twoje statystyki"),h("span",{class:"muted"}," – najtrudniejsze na górze")),
-    h("div",{class:"stack",style:"gap:3px;margin-top:6px"},tried.slice(0,12).map(v=>{ const r=S[v.key]; return h("div",{class:"row",style:"justify-content:space-between;gap:8px"},h("span",{},h("b",{},v.key)," "+(v.forms.split(",")[2]||"").trim()),h("span",{class:"mono muted"},r.b+" błędów / "+r.n+" prób"+(r.s>=3?" · ✓ seria "+r.s:""))); })),
+    h("div",{class:"stack",style:"gap:3px;margin-top:6px"},tried.map(v=>{ const r=S[v.key]; return h("div",{class:"row",style:"justify-content:space-between;gap:8px;flex-wrap:nowrap"},h("span",{},h("b",{},v.key)," "+(v.forms.split(",")[2]||"").trim()),h("span",{class:"mono",style:"white-space:nowrap"},h("span",{style:"color:var(--ok)"},"✓ "+(r.n-r.b)),"  ",h("span",{style:"color:var(--bad)"},"✗ "+r.b),r.s>=3?h("span",{class:"muted"}," · seria "+r.s):"")); })),
     h("p",{class:"muted",style:"margin:6px 0 0"},"Słówka, które ci nie idą, pojawiają się częściej i wcześniej. Po 3 dobrych odpowiedziach z rzędu słówko „uspokaja się”.")):null;
   const hardBtn=!only&&opt.pack==null&&top.length?h("button",{class:"btn sm",onclick:()=>fillMode(el,part,top)},"🎯 Ćwicz najtrudniejsze ("+top.length+")"):null;
   const box=h("div",{class:"card stack"});
@@ -6978,7 +6979,7 @@ function fillMode(el,part,only,opt){ el.innerHTML=""; opt=opt||{};
     const mean=h("input",{class:"input",placeholder:"znaczenie po polsku"}); const th=h("input",{class:"input",placeholder:"thema praesentis",autocomplete:"off",spellcheck:"false",autocapitalize:"off"});
     let conj=""; const cs=h("div",{class:"chips sm"},["1","2","3","4"].map(k=>h("button",{class:"chip","data-k":k,onclick:e=>{ conj=k; $$(".chip",cs).forEach(c=>c.classList.toggle("on",c.dataset.k===k)); }},CN[k]+" kon.")));
     const chk=h("button",{class:"btn pri"},"Sprawdź");
-    box.append(h("div",{class:"small muted"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+deck.length+" · nr "+v.n+" z listy"),h("div",{class:"q-prompt",style:"font-size:1.4em"},h("b",{},P[0]),say(v.forms),starBtn(v.key)),
+    box.append(h("div",{class:"small muted"},(round>1?"Tura "+round+" · ":"")+(i+1)+"/"+deck.length+" · nr "+v.n+" z listy"),h("div",{class:"q-prompt",style:"font-size:1.4em"},h("b",{},P[0]),say(v.forms),starBtn(v.key)),(()=>{ const r=stGet()[v.key]; return h("div",{class:"small mono"},r&&r.n?[h("span",{style:"color:var(--ok)"},"✓ "+(r.n-r.b)+" razy dobrze"),"  ·  ",h("span",{style:"color:var(--bad)"},"✗ "+r.b+" razy źle")]:h("span",{class:"muted"},"nowe słówko – jeszcze nie ćwiczone")); })(),
       h("div",{class:"grid",style:"grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"},...ins.map(x=>x.i)),mean,h("div",{class:"row",style:"gap:8px;align-items:center"},cs,th),chk);
     setTimeout(()=>ins[0].i.focus(),30);
     let wrong=new Set(), done=false, head=null, nxt=null;
