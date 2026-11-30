@@ -268,6 +268,7 @@ Zasady:
 - MATERIAŁ POMOCNICZY (skrypt i notatki z tego przedmiotu, jeśli jest) służy wyłącznie do odczytania przekręconych terminów, nazwisk i przykładów oraz sprawdzenia, czy dobrze rozumiesz omawiane przykłady. Nie przepisujesz z niego treści, których nie było na zajęciach. Gdy transkrypcja przeczy materiałowi, idź za transkrypcją, a rozbieżność wpisz do „niepewne”.
 - Wszystko, co prowadzący mówi o sprawdzianie, kolokwium albo egzaminie (co będzie, za co są punkty, jak trzeba odpowiadać), umieść w PIERWSZEJ sekcji o nagłówku „Na sprawdzian” (gdy nic takiego nie padło – pomiń tę sekcję).
 - Pisz po polsku, rzeczowo, pełnymi zdaniami w punktach; kluczowe słowa możesz wyróżnić **pogrubieniem**.
+- W notatce NIE MA żadnego śladu, że powstała z nagrania lub transkrypcji: nie piszesz „w nagraniu”, „transkrypcja”, „przekręcone”, „niewyraźne”, „nagranie się urwało” itp. Notatka ma wyglądać jak zwykła notatka z zajęć.
 To jest JEDNA CZĘŚĆ dłuższego wykładu – wypisz z niej treść merytoryczną w kolejności wykładu (bez wstępów i podsumowań od siebie).`,
     tool: { punkty: STRS(30), pojecia: { type: "array", maxItems: 14, items: { type: "object", properties: { termin: STR, definicja: STR }, required: ["termin", "definicja"] } }, organizacyjne: STRS(6), niepewne: STRS(10) },
     req: ["punkty", "pojecia", "organizacyjne", "niepewne"],
@@ -289,6 +290,7 @@ Zasady:
 - MATERIAŁ POMOCNICZY (skrypt i notatki z tego przedmiotu, jeśli jest) służy wyłącznie do odczytania przekręconych terminów, nazwisk i przykładów oraz sprawdzenia, czy dobrze rozumiesz omawiane przykłady. Nie przepisujesz z niego treści, których nie było na zajęciach. Gdy transkrypcja przeczy materiałowi, idź za transkrypcją, a rozbieżność wpisz do „niepewne”.
 - Wszystko, co prowadzący mówi o sprawdzianie, kolokwium albo egzaminie (co będzie, za co są punkty, jak trzeba odpowiadać), umieść w PIERWSZEJ sekcji o nagłówku „Na sprawdzian” (gdy nic takiego nie padło – pomiń tę sekcję).
 - Pisz po polsku, rzeczowo, pełnymi zdaniami w punktach; kluczowe słowa możesz wyróżnić **pogrubieniem**.
+- W notatce NIE MA żadnego śladu, że powstała z nagrania lub transkrypcji: nie piszesz „w nagraniu”, „transkrypcja”, „przekręcone”, „niewyraźne”, „nagranie się urwało” itp. Notatka ma wyglądać jak zwykła notatka z zajęć.
 Dostajesz albo całą transkrypcję, albo uporządkowane punkty z kolejnych części wykładu (wtedy połącz je w jedną spójną notatkę, usuń powtórzenia, zachowaj kolejność wykładu).
 Notatka:
 - „tytul” – krótki, konkretny (np. „Wykład 17.11 – kto jest osobą? Singer, Locke, Hume”), z datą z danych, jeśli jest.
