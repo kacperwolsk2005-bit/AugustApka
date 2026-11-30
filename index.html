@@ -5606,6 +5606,7 @@ notesView=function(el,sid){
   const recBtn=REC?h("button",{class:"btn sm rec-open"+(LECREC.busy()?" on":""),onclick:()=>LECREC.view(el,sid)},LECREC.busy()?"🔴 Nagrywanie…":"🎙 Wykład → notatka"+(nRec?" · transkrypcje ("+nRec+")":"")):null;
   el.append(h("div",{class:"row",style:"justify-content:space-between;margin-bottom:8px"},h("p",{class:"small muted",style:"flex:1;min-width:220px;margin:0"},"Każdą notatkę możesz czytać, zamknąć i wyjaśnić własnymi słowami albo zobaczyć jako mapę myśli. Po oznaczeniu jako przerobiona aplikacja zaplanuje powtórki: dziś, po 1 dniu, 3 dniach, tygodniu i miesiącu, a także przed sprawdzianem."),h("div",{class:"row",style:"gap:6px"},recBtn,addBtn)),
     list.length?wrap:h("div",{class:"empty"},"Brak notatek. Dodaj własną przyciskiem powyżej."));
+  if(window.SHARED) try{ SHARED.mount(el,sid); }catch(e){}
   function editor(own,preset){
     el.innerHTML="";
     const DK="mydraft:"+sid; const draft=!own&&!preset?Store.get(DK,null):null;
@@ -14203,6 +14204,64 @@ const t0=Store.get("tab:wloski",""); if(AL[t0]){ Store.set("wl:sub:"+AL[t0][1],A
 const G0=window.go; window.go=function(id,tab){ if(id==="wloski"&&tab){ if(AL[tab]){ Store.set("wl:sub:"+AL[tab][1],AL[tab][2]); tab=AL[tab][0]; } else if(FIRST[tab]) Store.set("wl:sub:"+FIRST[tab][0],FIRST[tab][1]); } return G0.apply(this,[id,tab,...[].slice.call(arguments,2)]); };
 window.IT_CHUNK={chunkDecks,sentDecks,past,pres,nounForms};
 try{ if(location.hash.slice(1)==="wloski"&&typeof render==="function") render(); }catch(e){}
+})();
+</script>
+<script>
+/* ===== Notatki od rocznika – udostępnione przez kolegów, z podpisem autora (Netlify Function: shared-notes) ===== */
+(function(){
+const API="/.netlify/functions/shared-notes";
+const loggedIn=()=>{ try{ return !!(window.CLOUD&&CLOUD.user()); }catch(e){ return false; } };
+async function call(method,sid,body){
+  const t=await CLOUD.token(); if(!t) throw new Error("Zaloguj się ponownie");
+  const r=await fetch(API+(method==="GET"?"?sid="+encodeURIComponent(sid):""),{method,headers:{"Authorization":"Bearer "+t,...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify({sid,...body}):undefined,cache:"no-store"});
+  let j=null; try{ j=await r.json(); }catch(e){}
+  if(!r.ok||!j) throw new Error((j&&j.error)||("Błąd serwera ("+r.status+")")); return j; }
+const fmt=d=>{ try{ return fmtDate(d); }catch(e){ return d; } };
+function mount(el,sid){
+  if(!loggedIn()) return;
+  const box=h("div",{class:"card stack shared-box",style:"margin-top:14px"});
+  const head=h("div",{class:"row",style:"justify-content:space-between;align-items:center"},h("b",{},"👥 Notatki od rocznika"),h("button",{class:"btn sm pri",onclick:()=>form(null)},"➕ Udostępnij notatkę"));
+  const listEl=h("div",{class:"stack",style:"gap:6px"},h("div",{class:"small muted"},"Wczytuję…"));
+  box.append(head,h("p",{class:"small muted",style:"margin:0"},"Notatki, które koledzy udostępnili całemu rocznikowi. Widzą je tylko osoby z kontem w AugustApce. „✓ sprawdzona” – przejrzał ją administrator."),listEl);
+  el.append(box);
+  let S={notes:[],admin:false};
+  const load=()=>call("GET",sid).then(j=>{ S=j; draw(); }).catch(e=>{ listEl.innerHTML=""; listEl.append(h("div",{class:"small muted"},"Nie udało się wczytać notatek od rocznika: "+e.message)); });
+  function draw(){ listEl.innerHTML="";
+    if(!S.notes.length){ listEl.append(h("div",{class:"small muted"},"Na razie nikt nic nie udostępnił w tym przedmiocie. Bądź pierwszy!")); return; }
+    S.notes.slice().reverse().forEach(n=>listEl.append(h("button",{class:"lec",onclick:()=>open(n)},
+      h("span",{class:"n mono"},n.ok?"✓":"👥"),h("span",{},h("b",{},n.t),h("small",{},"dodał: "+n.author+" · "+fmt(n.at)+(n.upd?" (popr. "+fmt(n.upd)+")":"")+(n.ok?" · ✓ sprawdzona":" · niesprawdzona")+(n.mine?" · twoja":""))))));
+  }
+  function open(n){
+    const rd=h("div",{class:"reader stack"});
+    const back=()=>{ rd.remove(); box.style.display=""; };
+    const acts=h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"});
+    if(S.admin) acts.append(h("button",{class:"btn sm "+(n.ok?"":"ok"),onclick:()=>act({action:"ok",id:n.id,ok:!n.ok},n.ok?"Cofnięto „sprawdzona”":"Oznaczono jako sprawdzoną")},n.ok?"↺ Cofnij „sprawdzona”":"✓ Oznacz jako sprawdzoną"));
+    if(n.mine) acts.append(h("button",{class:"btn sm",onclick:()=>{ back(); form(n); }},"✎ Popraw"));
+    if(n.mine||S.admin){ const del=h("button",{class:"btn sm bad"},"🗑 Usuń"); del.onclick=()=>{ if(!del.dataset.c){ del.dataset.c=1; del.textContent="Na pewno? Kliknij jeszcze raz"; setTimeout(()=>{ delete del.dataset.c; del.textContent="🗑 Usuń"; },3000); return; } act({action:"del",id:n.id},"Usunięto notatkę"); }; acts.append(del); }
+    async function act(body,msg){ try{ S=await call("POST",sid,body); toast(msg); back(); draw(); }catch(e){ toast(e.message); } }
+    rd.append(h("div",{class:"reader-h"},h("button",{class:"btn sm ghost",onclick:back},"← Notatki od rocznika"),acts),
+      h("h2",{style:"font-size:22px;font-weight:800;margin:6px 0 2px"},n.t),
+      h("div",{class:"small muted"},"dodał: "+n.author+" · "+fmt(n.at)+(n.ok?" · ✓ sprawdzona"+(n.okBy?" ("+n.okBy+")":""):" · niesprawdzona – czytaj krytycznie")),
+      h("div",{class:"note",html:mdToHtml(n.md)}));
+    box.style.display="none"; box.after(rd); rd.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  function form(n){
+    const f=h("div",{class:"reader stack"});
+    const ti=h("input",{class:"input",placeholder:"Tytuł, np. Wykład 7 – Augustyn o czasie",value:n?n.t:""});
+    const ta=h("textarea",{class:"input mono",rows:"14",placeholder:"Treść notatki…\n\n# Nagłówek\n- punkt listy\n**pogrubienie**, ==zakreślenie==\n> ramka „do zapamiętania”"}); ta.value=n?n.md:"";
+    const mine=(typeof myNotes==="function"?myNotes(sid):[])||[];
+    const pick=!n&&mine.length?h("select",{class:"input",onchange:e=>{ const m=mine.find(x=>x.id===e.target.value); if(m){ ti.value=m.t; ta.value=m.md; upd(); } }},h("option",{value:""},"— albo skopiuj jedną z moich notatek —"),mine.map(m=>h("option",{value:m.id},m.t))):null;
+    const prev=h("div",{class:"note card",style:"min-height:80px"}); const upd=()=>{ prev.innerHTML=mdToHtml(ta.value); }; ta.oninput=upd; upd();
+    const send=h("button",{class:"btn pri"},n?"Zapisz poprawki":"Udostępnij rocznikowi");
+    send.onclick=async()=>{ send.disabled=true; try{ S=await call("POST",sid,n?{action:"edit",id:n.id,t:ti.value,md:ta.value}:{action:"add",t:ti.value,md:ta.value}); toast(n?"Zapisano poprawki":"Udostępniono – widzą ją wszyscy z rocznika"); f.remove(); box.style.display=""; draw(); }catch(e){ send.disabled=false; toast(e.message); } };
+    f.append(h("div",{class:"reader-h"},h("button",{class:"btn sm ghost",onclick:()=>{ f.remove(); box.style.display=""; }},"← Anuluj"),h("b",{},n?"Popraw udostępnioną notatkę":"Udostępnij notatkę rocznikowi")),
+      h("p",{class:"small muted",style:"margin:0"},"Notatkę zobaczą wszyscy z rocznika, podpisaną twoim imieniem i nazwiskiem z konta. Nie wpisuj prywatnych spraw ani cudzych danych."),
+      ...(pick?[pick]:[]),ti,ta,h("div",{class:"small muted"},"Podgląd:"),prev,h("div",{class:"row"},send));
+    box.style.display="none"; box.after(f); setTimeout(()=>ti.focus(),30);
+  }
+  load();
+}
+window.SHARED={mount};
 })();
 </script>
 </body>
