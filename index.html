@@ -4602,6 +4602,7 @@ const SEED_EVENTS=[
  {id:"s16",subj:"",type:"Praca pisemna",title:"Wprowadzenie w chrześcijaństwo (Ratzinger) – wypowiedź pisemna: 2 str., TNR 12, interlinia 1,5, wydruk",date:"2026-11-30"},
  {id:"s17",subj:"",type:"Zaliczenie ustne",title:"Wprowadzenie w chrześcijaństwo (Ratzinger) – zaliczenie, od 14:30",date:"2026-12-07"},
  {id:"s18",subj:"logika",type:"Zadanie domowe",title:"Przeczytać na stronie przykłady błędów semantycznych (z zajęć 25.11)",date:"2026-12-02"},
+ {id:"s19",subj:"teoria",type:"Przypomnienie",title:"Ćwiczenia z teorii poznania: Tomasz z Akwinu. Od teraz w poniedziałki co tydzień na zmianę: ćwiczenia (7.12, 21.12…) i wykład (14.12…)",date:"2026-12-07"},
  {id:"s9",subj:"fczl",type:"Przypomnienie",title:"Przypomnieć wykładowcy: cały wykład o „Osobie i czynie” K. Wojtyły (prosił o to na wykładzie 4)",date:"2026-11-10"}
 ];
 /* ---------- kalendarium seminarium (rok akad. 2026/27) – tylko to, co dotyczy I roku (+ Admissio i posługi III/IV r.) ---------- */
@@ -9183,7 +9184,7 @@ const SET=()=>({planDay:6,from:5,to:23,stud:false,duch:true,zaj:true,zajTo:"2027
 /* plan zajęć (semestr zimowy 2026/27) – bazowy, edytowalny */
 const P4="s. P4, bud. Podz 8";
 const ZAJ_BASE=[
- {wd:0,s:"08:00",e:"08:45",sj:"teoria",t:"Teoria poznania – wykład",loc:P4},{wd:0,s:"08:45",e:"09:30",sj:"teoria",t:"Teoria poznania – ćwiczenia",loc:P4},
+ {wd:0,s:"08:00",e:"09:30",sj:"teoria",t:"Teoria poznania – wykład",loc:P4,every:2,from:"2026-11-30"},{wd:0,s:"08:00",e:"09:30",sj:"teoria",t:"Teoria poznania – ćwiczenia",loc:P4,every:2,from:"2026-12-07",topics:{"2026-12-07":"Tomasz z Akwinu"}},
  {wd:0,s:"09:45",e:"10:30",sj:"histfil",t:"Historia filozofii – wykład",loc:P4},{wd:0,s:"10:30",e:"11:15",sj:"histfil",t:"Historia filozofii – ćwiczenia",loc:P4},
  {wd:0,s:"11:30",e:"13:00",sj:"lacina",t:"Język łaciński – lektorat",loc:P4},
  {wd:1,s:"08:00",e:"09:30",sj:"fczl",t:"Filozofia człowieka – wykład",loc:P4},{wd:1,s:"09:45",e:"11:15",sj:"fprz",t:"Filozofia przyrody i przyrodoznawstwa – wykład",loc:P4},
@@ -9236,6 +9237,16 @@ const domBlock=z=>({id:uid(),s:z.s,e:z.e,t:z.t,c:z.c||"inne",sj:z.sj||null,n:"",
 const zajList=()=>Store.get("cal:zaj",null)||ZAJ_BASE;
 const zajFrom=()=>{ let f=Store.get("cal:zFrom",null); if(!f){ f=todayISO(); Store.set("cal:zFrom",f); } return f; };
 const zajBlock=z=>({id:uid(),s:z.s,e:z.e,t:z.t,c:"zajecia",sj:z.sj||null,n:z.loc||"",st:"plan",why:[],wn:"",zaj:1});
+// zajęcia co N tygodni (every + from) i temat na konkretny dzień (topics)
+const zajOn=(z,iso)=>{ if(!z.every) return true; if(iso<z.from) return false; const w=Math.round((Date.parse(iso+"T12:00")-Date.parse(z.from+"T12:00"))/(7*864e5)); return w%z.every===0; };
+const zajFor=(z,iso)=>z.topics&&z.topics[iso]?{...z,t:z.t+" – "+z.topics[iso]}:z;
+// jednorazowo: teoria poznania w poniedziałki – wykład i ćwiczenia na zmianę co tydzień (od 7.12 ćwiczenia)
+(function(){ try{ if(Store.get("mig:tp-alt1",0)) return;
+  const TP=ZAJ_BASE.filter(z=>z.sj==="teoria"&&z.wd===0);
+  const cz=Store.get("cal:zaj",null); if(cz){ Store.set("cal:zaj",[...cz.filter(z=>!(z.sj==="teoria"&&z.wd===0)),...TP]); }
+  for(let t=Date.parse("2026-12-07T12:00");t<=Date.parse("2027-01-31T12:00");t+=7*864e5){ const iso=new Date(t).toISOString().slice(0,10); const D=Store.get("cal:d:"+iso,null);
+    if(D&&D.b&&D.z){ D.b=D.b.filter(b=>!(b.zaj&&b.sj==="teoria")); TP.filter(z=>zajOn(z,iso)).forEach(z=>D.b.push(zajBlock(zajFor(z,iso)))); D.b.sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:0); Store.set("cal:d:"+iso,D); } }
+  Store.set("mig:tp-alt1",1); }catch(e){} })();
 const isRvB=b=>b&&(b.rv||/^🧠\s*Powtórka/.test(b.t||""));   // dawne automatyczne powtórki – usuwane zawsze (też ze starszych kopii z synchronizacji)
 const day=iso=>{ let D=Store.get("cal:d:"+iso,null); const set=SET();
   if(D&&D.b&&D.b.some(isRvB)){ D={...D,b:D.b.filter(b=>!isRvB(b))}; Store.set("cal:d:"+iso,D); }
@@ -9251,7 +9262,7 @@ const day=iso=>{ let D=Store.get("cal:d:"+iso,null); const set=SET();
   const needD=set.dom!==false&&!offD&&!(D&&D.zd)&&(OV||(iso>=domFrom()&&iso<=set.domTo&&!HOLI.includes(iso)));
   let N=null;
   if(needZ||needD){ N=D?{...D,b:[...D.b]}:{b:[],r:null};
-    if(needZ){ zajList().filter(z=>z.wd===wd0(iso)).forEach(z=>{ if(!N.b.some(b=>b.s===z.s&&b.t===z.t)) N.b.push(zajBlock(z)); }); N.z=1; }
+    if(needZ){ zajList().filter(z=>z.wd===wd0(iso)&&zajOn(z,iso)).map(z=>zajFor(z,iso)).forEach(z=>{ if(!N.b.some(b=>b.s===z.s&&b.t===z.t)) N.b.push(zajBlock(z)); }); N.z=1; }
     if(needD){ (OV?OV.b:domList().filter(z=>z.wd===wd0(iso)&&!(R&&R.domFrom&&toMin(z.s)<toMin(R.domFrom)))).forEach(z=>{ if(!N.b.some(b=>b.s===z.s&&b.t===z.t)) N.b.push(domBlock(z)); }); N.zd=1; if(OV) N.zdv=OV.v; }
     N.b.sort((a,b)=>toMin(a.s)-toMin(b.s)); }
   let out=N||D||{b:[],r:null};
