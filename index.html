@@ -13101,13 +13101,15 @@ async function namesPanel(){
     accts.forEach(a=>{ const inp=h("input",{class:"input",list:"aug-names-dl",value:a.name||"",placeholder:"Imię Nazwisko"});
       const msg=h("div",{class:"small"});
       const sv=h("button",{class:"btn sm pri"},"Zapisz");
-      sv.onclick=async()=>{ sv.disabled=true; msg.textContent=""; try{ const j=await api("POST",{action:"setName",sub:a.sub,name:inp.value}); apply(j); toast("Zapisano imię"); draw(j.accounts||[]); }catch(e){ msg.textContent=e.message; msg.style.color="var(--terra)"; sv.disabled=false; } };
+      sv.onclick=async()=>{ sv.disabled=true; msg.textContent=""; try{ const j=await api("POST",{action:"setName",sub:a.sub,name:inp.value}); apply(j); toast("Zapisano imię"); showSt(j); draw(j.accounts||[]); }catch(e){ msg.textContent=e.message; msg.style.color="var(--terra)"; sv.disabled=false; } };
       body.append(h("div",{class:"card stack",style:"gap:6px;padding:10px"},
         h("div",{class:"small"},h("b",{},a.email),a.seen?" · ostatnio "+a.seen:" · jeszcze nie otwierał(a) aplikacji"),
         ...(a.signup&&a.signup!==a.name?[h("div",{class:"small muted"},"Przy rejestracji wpisał(a): „"+a.signup+"”")]:[]),
         h("div",{class:"row",style:"flex-wrap:nowrap;gap:6px"},inp,sv),
         h("div",{class:"small "+(a.name?(onList(a.name)?"ok-t":""):"muted")},a.name?(onList(a.name)?"✓ jest na liście rocznika":"⚠ nie pasuje do nikogo z listy urodzin"):"bez imienia – nie może udostępniać notatek"),msg)); }); };
-  try{ const j=await api("GET",null,"?accounts=1"); apply(j); draw(j.accounts||[]); }catch(e){ body.innerHTML=""; body.append(h("div",{class:"small",style:"color:var(--terra)"},e.message)); }
+  const st=h("div",{class:"small muted"}); body.before(st);
+  const showSt=j=>{ const x=j&&j.idStatus||""; st.textContent=x.startsWith("ok:")?"Kont w Netlify: "+x.slice(3):x?"⚠ "+x+" – widać tylko konta, które otworzyły aplikację.":""; };
+  try{ const j=await api("GET",null,"?accounts=1"); apply(j); showSt(j); draw(j.accounts||[]); }catch(e){ body.innerHTML=""; body.append(h("div",{class:"small",style:"color:var(--terra)"},e.message)); }
 }
 /* edycja listy (administrator) – jedna osoba w wierszu: Imię Nazwisko; imieniny DD.MM; urodziny DD.MM.RRRR */
 function editor(){

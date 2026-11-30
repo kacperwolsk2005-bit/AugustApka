@@ -44,11 +44,14 @@ export const handler = async (event, context) => {
     me: meName(), myName: myNm(), taken: [], ...extra,
   });
   // wszyscy użytkownicy z Netlify Identity (token administratora, który Netlify daje funkcji) – także ci, którzy jeszcze nie otworzyli aplikacji
+  let idStatus = "";
   const idUsers = async () => {
     const id = context.clientContext && context.clientContext.identity;
-    if (!id || !id.url || !id.token) return [];
+    if (!id || !id.url || !id.token) { idStatus = "Netlify nie dał funkcji dostępu do listy użytkowników (brak tokenu Identity)"; return []; }
     try { const r = await fetch(id.url + "/admin/users?per_page=1000", { headers: { authorization: "Bearer " + id.token } });
-      if (!r.ok) return []; const j = await r.json(); return Array.isArray(j.users) ? j.users : []; } catch { return []; }
+      if (!r.ok) { idStatus = "Netlify Identity odpowiedziało błędem HTTP " + r.status; return []; }
+      const j = await r.json(); const u = Array.isArray(j.users) ? j.users : []; idStatus = "ok:" + u.length; return u; }
+    catch (e) { idStatus = "Błąd połączenia z Netlify Identity: " + (e && e.message); return []; }
   };
   const accounts = async () => {
     const { blobs } = await store.list({ prefix: "acct/" });
@@ -72,7 +75,7 @@ export const handler = async (event, context) => {
 
   // administrator otwiera aplikację → jednorazowe przejęcie imion z Netlify dzieje się od razu
   if (event.httpMethod === "GET" && isAdmin && !(event.queryStringParameters || {}).accounts && !(await store.get("names-imported"))) { try { await accounts(); } catch {} }
-  if (event.httpMethod === "GET") return isAdmin && (event.queryStringParameters || {}).accounts ? out({ accounts: await accounts() }) : out();
+  if (event.httpMethod === "GET") return isAdmin && (event.queryStringParameters || {}).accounts ? out({ accounts: await accounts(), idStatus }) : out();
   if (event.httpMethod !== "PUT" && event.httpMethod !== "POST") return json(405, { error: "Metoda niedozwolona" });
   let body;
   try { body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}")); }
@@ -88,7 +91,7 @@ export const handler = async (event, context) => {
     if (nm && Object.entries(nameMap).some(([s, v]) => s !== sub && key(v) === key(nm))) return json(409, { error: "To imię ma już inne konto – najpierw je tam zmień" });
     if (nm) nameMap[sub] = nm; else delete nameMap[sub];
     await store.setJSON("names", nameMap);
-    return out({ ok: true, accounts: await accounts() });
+    return out({ ok: true, accounts: await accounts(), idStatus });
   }
 
   if (!isAdmin) return json(403, { error: "Tylko administrator może zmieniać listę" });
