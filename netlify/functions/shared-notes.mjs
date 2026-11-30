@@ -26,7 +26,7 @@ export const handler = async (event, context) => {
     try { const ppl = await getStore("augustapka-people").get("list", { type: "json" }); isAdmin = !!(ppl && ppl.owner === user.sub); } catch {}
   }
   const meta = user.user_metadata || {};
-  const author = cut(meta.full_name || (user.email || "").split("@")[0] || "?", 80);
+  const author = cut(meta.full_name || "", 80);   // imię i nazwisko nadane przez administratora w Netlify Identity
 
   const view = (list) => list.map((n) => ({ id: n.id, sid: n.sid, t: n.t, md: n.md, author: n.author, at: n.at, upd: n.upd || null,
     ok: !!n.ok, okBy: n.okBy || null, mine: n.sub === user.sub }));
@@ -49,6 +49,7 @@ export const handler = async (event, context) => {
   const find = () => list.findIndex((n) => n.id === b.id);
 
   if (b.action === "add") {
+    if (!author) return json(403, { error: "Twoje konto nie ma jeszcze imienia i nazwiska – nadaje je administrator. Napisz do niego." });
     const t = cut(b.t, 200).trim(), md = cut(b.md, 60000);
     if (!t || md.trim().length < 10) return json(400, { error: "Dodaj tytuł i treść notatki" });
     if (list.length >= 500) return json(400, { error: "Za dużo notatek w tym przedmiocie" });
@@ -66,7 +67,7 @@ export const handler = async (event, context) => {
   } else if (b.action === "ok") {
     if (!isAdmin) return json(403, { error: "Tylko administrator" });
     const i = find(); if (i < 0) return json(404, { error: "Nie ma takiej notatki" });
-    list[i].ok = !!b.ok; list[i].okBy = b.ok ? author : null;
+    list[i].ok = !!b.ok; list[i].okBy = b.ok ? (author || "administrator") : null;
   } else return json(400, { error: "Nieznana akcja" });
 
   await store.setJSON(key, list);

@@ -12968,7 +12968,7 @@ function profileView(el){
     [["Notatki przerobione",st.readN],["Na liście powtórek",st.revN],["Do powtórki dziś",st.due],["Moje notatki",st.own],["Dobre odpowiedzi",st.ok],["Błędy",st.bad],["Dni nauki",st.days],["Seria dni z rzędu",st.streak],["Sesje Pomodoro",st.ses],["Minuty skupienia",st.min]].map(([l,v])=>h("div",{class:"stat"},h("b",{class:"mono"},v),h("span",{},l))));
   const subj=h("div",{class:"stack",style:"gap:8px"},SUBJECTS.filter(s=>s.id!=="slownik").map(s=>{ let m=0; try{ m=subjectMastery(s.id)||0; }catch(e){} const p=Math.round(m*100);
     return h("button",{class:"prog-row",onclick:()=>go(s.id)},h("span",{class:"badge",style:"--c:"+s.c},s.code),h("span",{class:"pr-name"},s.name),h("span",{class:"bar"},h("i",{style:`width:${p}%;background:${s.c}`})),h("span",{class:"mono small"},p+"%")); }));
-  el.append(h("div",{class:"grid2",style:"margin-top:14px"},h("div",{class:"card stack"},h("h3",{},"Jak mam na imię w aplikacji"),h("div",{class:"row",style:"flex-wrap:nowrap"},ni,saveN)),sync),
+  el.append(h("div",{class:"grid2",style:"margin-top:14px"},(u?h("div",{class:"card stack"},h("h3",{},"Jak mam na imię w aplikacji"),h("div",{},h("b",{},(u.user_metadata&&u.user_metadata.full_name)||"— jeszcze nie nadano —")),h("p",{class:"small muted",style:"margin:0"},"Imię i nazwisko nadaje administrator rocznika. Pod nim podpisujesz notatki dla rocznika i jesteś na liście modlitwy. Jeśli jest błędne – napisz do administratora.")):h("div",{class:"card stack"},h("h3",{},"Jak mam na imię w aplikacji"),h("div",{class:"row",style:"flex-wrap:nowrap"},ni,saveN))),sync),
     ...(window.PUSH?[PUSH.card()]:[]),
     ...(typeof VOICE!=="undefined"&&VOICE.ok?[(()=>{ const c=VOICE.card(); c.style.marginTop="14px"; return c; })()]:[]),
     h("div",{class:"card stack",style:"margin-top:14px"},h("h3",{},"📊 Statystyki"),grid),
@@ -13056,21 +13056,20 @@ function cycleShifts(R,cyc){ const L=R.length-1; if(L<=2) return [...Array(L)].m
 function meName(){ return me&&list.some(p=>p.imie===me)?me:null; }
 const weekLbl=iso=>{ const a=mondayOf(iso), b=addD(a,6); return fmt(a)+" – "+fmt(b); };
 function chooseMe(after){
-  const guess=list.find(isMe); const sel=h("select",{class:"input"},h("option",{value:""},"— wybierz siebie —"),list.map(p=>{ const busy=taken.includes(p.imie)&&p.imie!==me; return h("option",{value:p.imie,disabled:busy?true:null},p.imie+(busy?" (już przypisany)":"")); }));
-  sel.value=me||(guess&&!taken.includes(guess.imie)?guess.imie:"");
-  const err=h("div",{class:"small",style:"color:var(--terra)"}); const sv=h("button",{class:"btn pri"},"To jestem ja");
-  const m=CALMODAL("🙏 Kim jesteś na liście?",h("div",{class:"stack",style:"gap:10px"},
-    h("p",{class:"small",style:"margin:0"},"Wskaż siebie – tylko raz. Każde nazwisko może przypisać sobie tylko jedno konto, więc nikt się nie podszyje, a losowanie nigdy nie da Ci Ciebie samego."),sel,err,sv));
-  sv.onclick=async()=>{ if(!sel.value) return; sv.disabled=true; try{ const j=await api("POST",{action:"claim",imie:sel.value}); apply(j); m.close(); toast("Zapisano – od teraz aplikacja wie, kim jesteś"); after&&after(); }catch(e){ err.textContent=e.message; sv.disabled=false; } }; }
+  const C=window.CLOUD; const u=C&&C.user&&C.user(); const nm=u&&u.user_metadata&&u.user_metadata.full_name;
+  CALMODAL("🙏 Kim jesteś na liście?",h("div",{class:"stack",style:"gap:10px"},
+    h("p",{class:"small",style:"margin:0"},"Imię i nazwisko na koncie nadaje administrator – sam nie możesz go zmienić, więc nikt nie podszyje się pod kolegę."),
+    h("div",{class:"small"},"Imię na Twoim koncie: ",h("b",{},nm||"jeszcze nie nadane")),
+    h("p",{class:"small muted",style:"margin:0"},meName()?"Na liście jesteś jako: "+meName()+".":"Nie pasuje do nikogo z listy – napisz do administratora, żeby to poprawił."))); }
 function prayerTile(){ if(list.length<2) return null; const me=meName(); const t=todayISO();
-  if(!me) return h("button",{class:"pr-tile",onclick:()=>chooseMe(redrawTile)},h("span",{class:"pr-ic"},"🙏"),h("span",{class:"stack",style:"gap:2px"},h("small",{class:"bd-ey"},"Modlitwa za siebie nawzajem"),h("span",{class:"small"},"Wskaż siebie na liście (raz), żeby co tydzień dostawać osobę, za którą się modlisz.")));
+  if(!me) return h("button",{class:"pr-tile",onclick:()=>chooseMe(redrawTile)},h("span",{class:"pr-ic"},"🙏"),h("span",{class:"stack",style:"gap:2px"},h("small",{class:"bd-ey"},"Modlitwa za siebie nawzajem"),h("span",{class:"small"},"Administrator jeszcze nie przypisał Twojego konta do listy (imię na koncie nie pasuje do nikogo). Kliknij, by zobaczyć szczegóły.")));
   const who=prayerFor(me,t);
   return h("button",{class:"pr-tile",onclick:()=>prayerInfo(me)},h("span",{class:"pr-ic"},"🙏"),h("span",{class:"stack",style:"gap:2px;min-width:0"},h("small",{class:"bd-ey"},"W tym tygodniu modlisz się za"),h("b",{class:"pr-name"},who),h("span",{class:"small muted"},weekLbl(t)+" · codziennie przypomnienie · w poniedziałek nowa osoba"))); }
 function prayerInfo(me){ const t=todayISO();
   CALMODAL("🙏 Modlitwa za siebie nawzajem",h("div",{class:"stack",style:"gap:10px"},
     h("div",{class:"bd-row"},h("b",{class:"mono"},"ten tydzień"),h("span",{},prayerFor(me,t)),h("span",{class:"small muted"},weekLbl(t))),
     h("p",{class:"small",style:"margin:0"},"Kolejna osoba to niespodzianka – poznasz ją w poniedziałek. Nikt nie dostaje siebie, za każdego modli się dokładnie jedna osoba i nikt nie powtarza nikogo, dopóki nie pomodli się za wszystkich."),
-    h("button",{class:"btn sm ghost",onclick:()=>chooseMe(redrawTile)},"To nie ja? Zmień osobę ("+me+")"))); }
+    h("p",{class:"small muted",style:"margin:0"},"Jesteś na liście jako "+me+". Jeśli to pomyłka – napisz do administratora."))); }
 /* lista z serwera – tylko po zalogowaniu */
 const API="/.netlify/functions/people";
 let lastFetch=0;
@@ -13105,7 +13104,7 @@ const _hv=homeView; homeView=function(el){ _hv(el); try{ const n=tile(); if(n){ 
 function profileCard(){ const n=list.length;
   return h("div",{class:"card stack bd-prof"},h("h3",{style:"margin:0"},"🎂 Urodziny i imieniny rocznika"),
     h("p",{class:"small",style:"margin:0"},n?"Na liście: "+n+" "+(n===1?"osoba":n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?"osoby":"osób")+". W dniu urodzin lub imienin o 7:00 każdy z włączonymi powiadomieniami dostaje przypomnienie, a na stronie głównej pojawia się kafelek.":"Lista jest jeszcze pusta."+(isAdmin?" Jako administrator możesz ją uzupełnić.":"")),
-    n?h("div",{class:"small"},"🙏 Ty na liście: ",h("b",{},meName()||"nie wskazano")," ",h("button",{class:"btn sm ghost",onclick:()=>chooseMe(()=>{ const o=$(".bd-prof"); if(o) o.replaceWith(profileCard()); })},meName()?"zmień":"wskaż siebie")):null,
+    n?h("div",{class:"small"},"🙏 Ty na liście: ",h("b",{},meName()||"nie przypisano – imię nadaje administrator")):null,
     h("div",{class:"row",style:"gap:6px"},n?h("button",{class:"btn sm",onclick:allList},"Pokaż listę"):null,isAdmin?h("button",{class:"btn sm pri",onclick:editor},"✎ Edytuj listę"):null)); }
 if(window.EXTRA_VIEWS&&EXTRA_VIEWS.profil){ const _pv=EXTRA_VIEWS.profil; EXTRA_VIEWS.profil=function(el,...a){ const r=_pv(el,...a); try{ el.append(profileCard()); refresh(true).then(()=>{ const old=$(".bd-prof",el); if(old) old.replaceWith(profileCard()); }); }catch(e){} return r; }; }
 window.PEOPLE={prayerFor,meName,ring,weekNo,mondayOf,upcoming,allList,editor,refresh,list:()=>list,isAdmin:()=>isAdmin};

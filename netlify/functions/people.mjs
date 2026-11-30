@@ -23,10 +23,16 @@ export const handler = async (event, context) => {
   const email = (user.email || "").toLowerCase();
   const isAdmin = admins.length ? admins.includes(email) : (!rec.owner || rec.owner === user.sub);
   const names = new Set(rec.osoby.map((p) => p.imie));
+  // „kim jestem na liście” wynika z imienia i nazwiska nadanego przez administratora w Netlify Identity
+  // (nie da się już samemu wskazać – ktoś wybierał kolegę). Kolejność słów i wielkość liter nie mają znaczenia.
+  const key = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l")
+    .split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
+  const myKey = key((user.user_metadata || {}).full_name);
+  const meName = () => { if (!myKey) return null; const p = rec.osoby.find((o) => key(o.imie) === myKey); return p ? p.imie : null; };
   const out = (extra) => json(200, {
     osoby: rec.osoby, admin: isAdmin, updatedAt: rec.updatedAt,
-    me: names.has(rec.claims[user.sub]) ? rec.claims[user.sub] : null,
-    taken: Object.values(rec.claims).filter((n) => names.has(n)), ...extra,
+    me: meName(), myName: (user.user_metadata || {}).full_name || null,
+    taken: [], ...extra,
   });
 
   if (event.httpMethod === "GET") return out();
@@ -35,21 +41,9 @@ export const handler = async (event, context) => {
   try { body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}")); }
   catch { return json(400, { error: "Zły format" }); }
 
-  // „to jestem ja” – każdy może wskazać tylko siebie i tylko wolne miejsce
-  if (body.action === "claim") {
-    const n = String(body.imie || "");
-    if (!names.has(n)) return json(400, { error: "Nie ma takiej osoby na liście" });
-    const holder = Object.entries(rec.claims).find(([s, v]) => v === n && s !== user.sub);
-    if (holder) return json(409, { error: "Ta osoba jest już przypisana do innego konta – poproś administratora o zwolnienie" });
-    rec.claims[user.sub] = n;
-    await store.setJSON("list", rec); return out({ ok: true });
-  }
-  if (body.action === "unclaim") { delete rec.claims[user.sub]; await store.setJSON("list", rec); return out({ ok: true }); }
-  if (body.action === "release") {           // administrator zwalnia czyjeś przypisanie
-    if (!isAdmin) return json(403, { error: "Tylko administrator" });
-    for (const [s, v] of Object.entries(rec.claims)) if (v === body.imie) delete rec.claims[s];
-    await store.setJSON("list", rec); return out({ ok: true });
-  }
+  // samodzielne wskazywanie siebie wyłączone – imię nadaje administrator w Netlify Identity
+  if (body.action === "claim" || body.action === "unclaim" || body.action === "release")
+    return json(403, { error: "Imię i nazwisko nadaje administrator w Netlify – napisz do niego, jeśli jest błędne" });
 
   if (!isAdmin) return json(403, { error: "Tylko administrator może zmieniać listę" });
   if (!Array.isArray(body.osoby)) return json(400, { error: "Brak listy" });
