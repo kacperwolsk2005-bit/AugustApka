@@ -48,8 +48,8 @@ export const handler = async (event, context) => {
   const idUsers = async () => {
     const id = context.clientContext && context.clientContext.identity;
     if (!id || !id.url || !id.token) { idStatus = "Netlify nie dał funkcji dostępu do listy użytkowników (brak tokenu Identity)"; return []; }
-    try { const r = await fetch(id.url + "/admin/users?per_page=1000", { headers: { authorization: "Bearer " + id.token } });
-      if (!r.ok) { idStatus = "Netlify Identity odpowiedziało błędem HTTP " + r.status; return []; }
+    try { const r = await fetch(id.url + "/admin/users", { headers: { authorization: "Bearer " + id.token } });   // bez parametrów – tak jak w dokumentacji Netlify
+      if (!r.ok) { let t = ""; try { t = (await r.text()).slice(0, 160); } catch {} idStatus = "Netlify Identity odpowiedziało błędem HTTP " + r.status + (t ? " (" + t + ")" : ""); return []; }
       const j = await r.json(); const u = Array.isArray(j.users) ? j.users : []; idStatus = "ok:" + u.length; return u; }
     catch (e) { idStatus = "Błąd połączenia z Netlify Identity: " + (e && e.message); return []; }
   };
