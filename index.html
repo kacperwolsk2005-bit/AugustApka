@@ -13103,7 +13103,7 @@ async function namesPanel(){
       const sv=h("button",{class:"btn sm pri"},"Zapisz");
       sv.onclick=async()=>{ sv.disabled=true; msg.textContent=""; try{ const j=await api("POST",{action:"setName",sub:a.sub,name:inp.value}); apply(j); toast("Zapisano imię"); draw(j.accounts||[]); }catch(e){ msg.textContent=e.message; msg.style.color="var(--terra)"; sv.disabled=false; } };
       body.append(h("div",{class:"card stack",style:"gap:6px;padding:10px"},
-        h("div",{class:"small"},h("b",{},a.email)," · ostatnio "+(a.seen||"?")),
+        h("div",{class:"small"},h("b",{},a.email),a.seen?" · ostatnio "+a.seen:" · jeszcze nie otwierał(a) aplikacji"),
         ...(a.signup&&a.signup!==a.name?[h("div",{class:"small muted"},"Przy rejestracji wpisał(a): „"+a.signup+"”")]:[]),
         h("div",{class:"row",style:"flex-wrap:nowrap;gap:6px"},inp,sv),
         h("div",{class:"small "+(a.name?(onList(a.name)?"ok-t":""):"muted")},a.name?(onList(a.name)?"✓ jest na liście rocznika":"⚠ nie pasuje do nikogo z listy urodzin"):"bez imienia – nie może udostępniać notatek"),msg)); }); };

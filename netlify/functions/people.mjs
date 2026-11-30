@@ -29,8 +29,7 @@ export const handler = async (event, context) => {
     .split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
   // imiona nadaje administrator w panelu aplikacji: klucz "names" = { sub konta: "Imię Nazwisko" }
   const nameMap = (await store.get("names", { type: "json" })) || {};
-  const myNm = nameMap[user.sub] || null;
-  const myKey = key(myNm);
+  const myNm = () => nameMap[user.sub] || null;
   // rejestr kont (żeby administrator widział, komu nadać imię) – zapis najwyżej raz dziennie na konto
   const today = new Date().toISOString().slice(0, 10);
   const signup = String((user.user_metadata || {}).full_name || "").slice(0, 80);
@@ -39,18 +38,40 @@ export const handler = async (event, context) => {
     if (!a || a.seen !== today || a.email !== (user.email || "") || a.signup !== signup)
       await store.setJSON("acct/" + user.sub, { sub: user.sub, email: user.email || "", signup, first: (a && a.first) || today, seen: today });
   } catch {}
-  const meName = () => { if (!myKey) return null; const p = rec.osoby.find((o) => key(o.imie) === myKey); return p ? p.imie : null; };
+  const meName = () => { const myKey = key(myNm()); if (!myKey) return null; const p = rec.osoby.find((o) => key(o.imie) === myKey); return p ? p.imie : null; };
   const out = (extra) => json(200, {
     osoby: rec.osoby, admin: isAdmin, updatedAt: rec.updatedAt,
-    me: meName(), myName: myNm, taken: [], ...extra,
+    me: meName(), myName: myNm(), taken: [], ...extra,
   });
+  // wszyscy użytkownicy z Netlify Identity (token administratora, który Netlify daje funkcji) – także ci, którzy jeszcze nie otworzyli aplikacji
+  const idUsers = async () => {
+    const id = context.clientContext && context.clientContext.identity;
+    if (!id || !id.url || !id.token) return [];
+    try { const r = await fetch(id.url + "/admin/users?per_page=1000", { headers: { authorization: "Bearer " + id.token } });
+      if (!r.ok) return []; const j = await r.json(); return Array.isArray(j.users) ? j.users : []; } catch { return []; }
+  };
   const accounts = async () => {
     const { blobs } = await store.list({ prefix: "acct/" });
-    const out = [];
-    for (const b of blobs) { const a = await store.get(b.key, { type: "json" }); if (a) out.push({ ...a, name: nameMap[a.sub] || "" }); }
+    const reg = {};
+    for (const b of blobs) { const a = await store.get(b.key, { type: "json" }); if (a && a.sub) reg[a.sub] = a; }
+    const ids = await idUsers();
+    for (const u of ids) if (u && u.id && !reg[u.id]) {
+      reg[u.id] = { sub: u.id, email: u.email || "", signup: String((u.user_metadata || {}).full_name || "").slice(0, 80), first: String(u.created_at || "").slice(0, 10), seen: "" };
+      try { await store.setJSON("acct/" + u.id, reg[u.id]); } catch {}
+    }
+    // jednorazowo: przejmij imiona ustawione wcześniej przez administratora w Netlify (potem już tylko panel)
+    if (ids.length && !(await store.get("names-imported"))) {
+      const used = new Set(Object.values(nameMap).map(key));
+      for (const u of ids) { const nm = String((u.user_metadata || {}).full_name || "").trim().replace(/\s+/g, " ").slice(0, 80);
+        if (nm && !nameMap[u.id] && !used.has(key(nm))) { nameMap[u.id] = nm; used.add(key(nm)); } }
+      await store.setJSON("names", nameMap); await store.set("names-imported", today);
+    }
+    const out = Object.values(reg).map((a) => ({ ...a, name: nameMap[a.sub] || "" }));
     return out.sort((x, y) => (x.name || "~" + x.email).localeCompare(y.name || "~" + y.email, "pl"));
   };
 
+  // administrator otwiera aplikację → jednorazowe przejęcie imion z Netlify dzieje się od razu
+  if (event.httpMethod === "GET" && isAdmin && !(event.queryStringParameters || {}).accounts && !(await store.get("names-imported"))) { try { await accounts(); } catch {} }
   if (event.httpMethod === "GET") return isAdmin && (event.queryStringParameters || {}).accounts ? out({ accounts: await accounts() }) : out();
   if (event.httpMethod !== "PUT" && event.httpMethod !== "POST") return json(405, { error: "Metoda niedozwolona" });
   let body;
