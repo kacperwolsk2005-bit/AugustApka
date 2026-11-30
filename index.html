@@ -12927,7 +12927,7 @@ function initials(name){ return (name||"?").trim().split(/\s+/).map(x=>x[0]).sli
 function profileView(el){
   el.innerHTML="";
   const C=window.CLOUD; const u=C&&C.user(); const st=stats();
-  const name=u? (u.user_metadata&&u.user_metadata.full_name)||u.email : Store.get("profName","");
+  const name=u? window.AUG_NAME||u.email : Store.get("profName","");
   const head=h("div",{class:"card prof-head"},
     h("div",{class:"avatar"},initials(name||"Student")),
     h("div",{class:"stack",style:"gap:2px;flex:1;min-width:0"},
@@ -12968,7 +12968,7 @@ function profileView(el){
     [["Notatki przerobione",st.readN],["Na liście powtórek",st.revN],["Do powtórki dziś",st.due],["Moje notatki",st.own],["Dobre odpowiedzi",st.ok],["Błędy",st.bad],["Dni nauki",st.days],["Seria dni z rzędu",st.streak],["Sesje Pomodoro",st.ses],["Minuty skupienia",st.min]].map(([l,v])=>h("div",{class:"stat"},h("b",{class:"mono"},v),h("span",{},l))));
   const subj=h("div",{class:"stack",style:"gap:8px"},SUBJECTS.filter(s=>s.id!=="slownik").map(s=>{ let m=0; try{ m=subjectMastery(s.id)||0; }catch(e){} const p=Math.round(m*100);
     return h("button",{class:"prog-row",onclick:()=>go(s.id)},h("span",{class:"badge",style:"--c:"+s.c},s.code),h("span",{class:"pr-name"},s.name),h("span",{class:"bar"},h("i",{style:`width:${p}%;background:${s.c}`})),h("span",{class:"mono small"},p+"%")); }));
-  el.append(h("div",{class:"grid2",style:"margin-top:14px"},(u?h("div",{class:"card stack"},h("h3",{},"Jak mam na imię w aplikacji"),h("div",{},h("b",{},(u.user_metadata&&u.user_metadata.full_name)||"— jeszcze nie nadano —")),h("p",{class:"small muted",style:"margin:0"},"Imię i nazwisko nadaje administrator rocznika. Pod nim podpisujesz notatki dla rocznika i jesteś na liście modlitwy. Jeśli jest błędne – napisz do administratora.")):h("div",{class:"card stack"},h("h3",{},"Jak mam na imię w aplikacji"),h("div",{class:"row",style:"flex-wrap:nowrap"},ni,saveN))),sync),
+  el.append(h("div",{class:"grid2",style:"margin-top:14px"},(u?h("div",{class:"card stack"},h("h3",{},"Jak mam na imię w aplikacji"),h("div",{},h("b",{class:"prof-name-v"},window.AUG_NAME||"— jeszcze nie nadano —")),h("p",{class:"small muted",style:"margin:0"},"Imię i nazwisko nadaje administrator rocznika. Pod nim podpisujesz notatki dla rocznika i jesteś na liście modlitwy. Jeśli jest błędne – napisz do administratora.")):h("div",{class:"card stack"},h("h3",{},"Jak mam na imię w aplikacji"),h("div",{class:"row",style:"flex-wrap:nowrap"},ni,saveN))),sync),
     ...(window.PUSH?[PUSH.card()]:[]),
     ...(typeof VOICE!=="undefined"&&VOICE.ok?[(()=>{ const c=VOICE.card(); c.style.marginTop="14px"; return c; })()]:[]),
     h("div",{class:"card stack",style:"margin-top:14px"},h("h3",{},"📊 Statystyki"),grid),
@@ -12981,7 +12981,7 @@ const _setup=setupShell;
 setupShell=function(){
   _setup();
   const btn=h("button",{class:"icon-btn me-btn",id:"me",title:"Mój profil","aria-label":"Mój profil",onclick:()=>go("profil")});
-  const draw=()=>{ const C=window.CLOUD; const u=C&&C.user(); const nm=u?((u.user_metadata&&u.user_metadata.full_name)||u.email):Store.get("profName",""); btn.innerHTML=""; if(nm) btn.append(h("span",{class:"me-ini"},initials(nm))); else btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'; const C2=window.CLOUD; btn.classList.toggle("synced",!!(C2&&u)); };
+  const draw=()=>{ const C=window.CLOUD; const u=C&&C.user(); const nm=u?(window.AUG_NAME||u.email):Store.get("profName",""); btn.innerHTML=""; if(nm) btn.append(h("span",{class:"me-ini"},initials(nm))); else btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'; const C2=window.CLOUD; btn.classList.toggle("synced",!!(C2&&u)); };
   window.PROFILE.refreshBtn=draw; draw();
   $("#theme").before(btn);
   const side=$(".side"); side.append(h("div",{class:"lbl"},"Konto"),h("button",{"data-id":"profil",onclick:()=>go("profil")},h("span",{class:"badge",style:"--c:var(--green)"},"👤"),"Mój profil")); const sl=$(".side-logo",side); if(sl) side.append(sl);
@@ -12994,6 +12994,7 @@ setupShell=function(){
 (function(){
 const LS="augustapka.people";
 let list=(()=>{ try{ const c=JSON.parse(localStorage.getItem(LS)||"null"); if(c&&Array.isArray(c.osoby)) return c.osoby; }catch(e){} return []; })();
+try{ window.AUG_NAME=(JSON.parse(localStorage.getItem("augustapka.people")||"null")||{}).myName||null; }catch(e){}
 let isAdmin=false, me=(()=>{ try{ return (JSON.parse(localStorage.getItem(LS)||"null")||{}).me||null; }catch(e){ return null; } })(), taken=[];
 const pad=n=>String(n).padStart(2,"0");
 const MON=["sty","lut","mar","kwi","maj","cze","lip","sie","wrz","paź","lis","gru"];
@@ -13006,7 +13007,7 @@ function eventsOn(iso){ const k=isoDM(iso); return {
   bd:list.filter(p=>dm(p.urodziny)===k).map(p=>({...p,age:ageOn(p,iso)})),
   nd:list.filter(p=>p.imieniny&&dm(p.imieniny)===k) }; }
 function upcoming(days){ const t=todayISO(), out=[]; for(let i=1;i<=days;i++){ const d=addD(t,i), E=eventsOn(d); E.bd.forEach(p=>out.push({d,k:"bd",p})); E.nd.forEach(p=>out.push({d,k:"nd",p})); } return out; }
-function myName(){ const C=window.CLOUD; const u=C&&C.user&&C.user(); return norm(u?((u.user_metadata&&u.user_metadata.full_name)||""):Store.get("profName","")); }
+function myName(){ const C=window.CLOUD; const u=C&&C.user&&C.user(); return norm(u?(window.AUG_NAME||""):Store.get("profName","")); }
 const isMe=p=>{ if(typeof me==="string"&&me) return p.imie===me; const m=myName(); return !!m&&(m===norm(p.imie)||m.includes(norm(p.imie))); };
 const lat=n=>n+" "+((n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14))?"lata":"lat");
 const fmt=iso=>(+iso.slice(8))+" "+MON[+iso.slice(5,7)-1];
@@ -13056,7 +13057,7 @@ function cycleShifts(R,cyc){ const L=R.length-1; if(L<=2) return [...Array(L)].m
 function meName(){ return me&&list.some(p=>p.imie===me)?me:null; }
 const weekLbl=iso=>{ const a=mondayOf(iso), b=addD(a,6); return fmt(a)+" – "+fmt(b); };
 function chooseMe(after){
-  const C=window.CLOUD; const u=C&&C.user&&C.user(); const nm=u&&u.user_metadata&&u.user_metadata.full_name;
+  const nm=window.AUG_NAME;
   CALMODAL("🙏 Kim jesteś na liście?",h("div",{class:"stack",style:"gap:10px"},
     h("p",{class:"small",style:"margin:0"},"Imię i nazwisko na koncie nadaje administrator – sam nie możesz go zmienić, więc nikt nie podszyje się pod kolegę."),
     h("div",{class:"small"},"Imię na Twoim koncie: ",h("b",{},nm||"jeszcze nie nadane")),
@@ -13073,10 +13074,12 @@ function prayerInfo(me){ const t=todayISO();
 /* lista z serwera – tylko po zalogowaniu */
 const API="/.netlify/functions/people";
 let lastFetch=0;
-async function api(method,body){ const C=window.CLOUD; const t=C&&C.user&&C.user()?await C.token():null; if(!t) throw new Error("Zaloguj się, żeby zobaczyć listę rocznika.");
-  const r=await fetch(API,{method,headers:{authorization:"Bearer "+t,"content-type":"application/json"},body:body?JSON.stringify(body):undefined}); const j=await r.json().catch(()=>({}));
+async function api(method,body,qs){ const C=window.CLOUD; const t=C&&C.user&&C.user()?await C.token():null; if(!t) throw new Error("Zaloguj się, żeby zobaczyć listę rocznika.");
+  const r=await fetch(API+(qs||""),{method,headers:{authorization:"Bearer "+t,"content-type":"application/json"},body:body?JSON.stringify(body):undefined}); const j=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(j.error||("HTTP "+r.status)); return j; }
-function apply(j){ if(!j) return; isAdmin=!!j.admin; if(Array.isArray(j.osoby)) list=j.osoby; me=j.me||null; taken=Array.isArray(j.taken)?j.taken:[]; try{ localStorage.setItem(LS,JSON.stringify({osoby:list,me})); }catch(e){} redrawTile(); }
+function apply(j){ if(!j) return; isAdmin=!!j.admin; if(Array.isArray(j.osoby)) list=j.osoby; me=j.me||null; taken=Array.isArray(j.taken)?j.taken:[];
+  if("myName" in j){ const ch=window.AUG_NAME!==(j.myName||null); window.AUG_NAME=j.myName||null; if(ch){ try{ PROFILE.refreshBtn(); }catch(e){} const pn=$(".prof-name-v"); if(pn) pn.textContent=window.AUG_NAME||"— jeszcze nie nadano —"; } }
+  try{ localStorage.setItem(LS,JSON.stringify({osoby:list,me,myName:window.AUG_NAME})); }catch(e){} redrawTile(); }
 function store(osoby){ apply({osoby,me,admin:isAdmin,taken}); }
 function redrawTile(){ const old=$(".bd-tile,.bd-soon"); const n=tile(); if(old){ n?old.replaceWith(n):old.remove(); } else if(n){ const home=$(".hero"); if(home) ($(".lit-strip")||home).after(n); }
   const op=$(".pr-tile"); const np=prayerTile(); if(op){ np?op.replaceWith(np):op.remove(); } else if(np&&$(".hero")){ const a=$(".bd-tile,.bd-soon")||$(".lit-strip")||$(".hero"); a.after(np); }
@@ -13085,8 +13088,27 @@ async function refresh(force){ if(!/^https?:/.test(location.protocol)) return; i
   try{ const j=await api("GET"); lastFetch=Date.now(); apply(j); }catch(e){} }
 window.addEventListener("aug-sync",()=>{ const C=window.CLOUD; if(C&&C.user&&!C.user()) clearLocal(); else refresh(); });
 /* po wylogowaniu lista znika z urządzenia */
-function clearLocal(){ list=[]; isAdmin=false; me=null; taken=[]; lastFetch=0; try{ localStorage.removeItem(LS); }catch(e){} $$(".bd-tile,.bd-soon,.pr-tile").forEach(x=>x.remove()); }
+function clearLocal(){ list=[]; isAdmin=false; me=null; window.AUG_NAME=null; taken=[]; lastFetch=0; try{ localStorage.removeItem(LS); }catch(e){} $$(".bd-tile,.bd-soon,.pr-tile").forEach(x=>x.remove()); }
 window.addEventListener("load",()=>{ const C=window.CLOUD; if(C&&C.logout&&!C.logout._bd){ const lo=C.logout; C.logout=async(...a)=>{ clearLocal(); return lo(...a); }; C.logout._bd=1; } });
+/* imiona kont (administrator) – tylko administrator nadaje imię i nazwisko; tym podpisuje się notatki i dopasowuje osobę na liście */
+async function namesPanel(){
+  const body=h("div",{class:"stack",style:"gap:8px"},h("div",{class:"small muted"},"Wczytuję konta…"));
+  const dl=h("datalist",{id:"aug-names-dl"},list.map(p=>h("option",{value:p.imie})));
+  CALMODAL("👥 Imiona kont",h("div",{class:"stack",style:"gap:10px"},
+    h("p",{class:"small",style:"margin:0"},"Tylko Ty nadajesz imię i nazwisko. Tym imieniem konto podpisuje notatki dla rocznika i według niego trafia na listę modlitwy (musi brzmieć jak na liście urodzin). Konto pojawia się tu po pierwszym otwarciu aplikacji po zalogowaniu."),dl,body));
+  const draw=accts=>{ body.innerHTML=""; if(!accts.length){ body.append(h("div",{class:"small muted"},"Brak kont.")); return; }
+    const onList=n=>!!n&&list.some(p=>norm(p.imie).split(/\s+/).sort().join(" ")===norm(n).split(/\s+/).sort().join(" "));
+    accts.forEach(a=>{ const inp=h("input",{class:"input",list:"aug-names-dl",value:a.name||"",placeholder:"Imię Nazwisko"});
+      const msg=h("div",{class:"small"});
+      const sv=h("button",{class:"btn sm pri"},"Zapisz");
+      sv.onclick=async()=>{ sv.disabled=true; msg.textContent=""; try{ const j=await api("POST",{action:"setName",sub:a.sub,name:inp.value}); apply(j); toast("Zapisano imię"); draw(j.accounts||[]); }catch(e){ msg.textContent=e.message; msg.style.color="var(--terra)"; sv.disabled=false; } };
+      body.append(h("div",{class:"card stack",style:"gap:6px;padding:10px"},
+        h("div",{class:"small"},h("b",{},a.email)," · ostatnio "+(a.seen||"?")),
+        ...(a.signup&&a.signup!==a.name?[h("div",{class:"small muted"},"Przy rejestracji wpisał(a): „"+a.signup+"”")]:[]),
+        h("div",{class:"row",style:"flex-wrap:nowrap;gap:6px"},inp,sv),
+        h("div",{class:"small "+(a.name?(onList(a.name)?"ok-t":""):"muted")},a.name?(onList(a.name)?"✓ jest na liście rocznika":"⚠ nie pasuje do nikogo z listy urodzin"):"bez imienia – nie może udostępniać notatek"),msg)); }); };
+  try{ const j=await api("GET",null,"?accounts=1"); apply(j); draw(j.accounts||[]); }catch(e){ body.innerHTML=""; body.append(h("div",{class:"small",style:"color:var(--terra)"},e.message)); }
+}
 /* edycja listy (administrator) – jedna osoba w wierszu: Imię Nazwisko; imieniny DD.MM; urodziny DD.MM.RRRR */
 function editor(){
   const txt=list.map(p=>[p.imie,p.imieniny||"",p.urodziny||""].join("; ")).join("\n");
@@ -13105,7 +13127,7 @@ function profileCard(){ const n=list.length;
   return h("div",{class:"card stack bd-prof"},h("h3",{style:"margin:0"},"🎂 Urodziny i imieniny rocznika"),
     h("p",{class:"small",style:"margin:0"},n?"Na liście: "+n+" "+(n===1?"osoba":n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?"osoby":"osób")+". W dniu urodzin lub imienin o 7:00 każdy z włączonymi powiadomieniami dostaje przypomnienie, a na stronie głównej pojawia się kafelek.":"Lista jest jeszcze pusta."+(isAdmin?" Jako administrator możesz ją uzupełnić.":"")),
     n?h("div",{class:"small"},"🙏 Ty na liście: ",h("b",{},meName()||"nie przypisano – imię nadaje administrator")):null,
-    h("div",{class:"row",style:"gap:6px"},n?h("button",{class:"btn sm",onclick:allList},"Pokaż listę"):null,isAdmin?h("button",{class:"btn sm pri",onclick:editor},"✎ Edytuj listę"):null)); }
+    h("div",{class:"row",style:"gap:6px"},n?h("button",{class:"btn sm",onclick:allList},"Pokaż listę"):null,isAdmin?h("button",{class:"btn sm pri",onclick:editor},"✎ Edytuj listę"):null,isAdmin?h("button",{class:"btn sm",onclick:namesPanel},"👥 Imiona kont"):null)); }
 if(window.EXTRA_VIEWS&&EXTRA_VIEWS.profil){ const _pv=EXTRA_VIEWS.profil; EXTRA_VIEWS.profil=function(el,...a){ const r=_pv(el,...a); try{ el.append(profileCard()); refresh(true).then(()=>{ const old=$(".bd-prof",el); if(old) old.replaceWith(profileCard()); }); }catch(e){} return r; }; }
 window.PEOPLE={prayerFor,meName,ring,weekNo,mondayOf,upcoming,allList,editor,refresh,list:()=>list,isAdmin:()=>isAdmin};
 })();
@@ -13256,7 +13278,7 @@ async function loginDirect(email,pw,remember){
   if(!g||typeof g.login!=="function"){ openLogin(); return; }
   const u=await g.login(email,pw,remember);
   try{ localStorage.setItem("augustapka.remember",remember?"1":"0"); }catch(e){}
-  onUser(u); toast("Witaj, "+((u.user_metadata&&u.user_metadata.full_name)||u.email)+"!");
+  onUser(u); toast(window.AUG_NAME?"Witaj, "+window.AUG_NAME+"!":"Witaj!");
 }
 function gate(show){
   let g=document.querySelector(".gate");
@@ -13319,7 +13341,7 @@ function initIdentity(){
   try{ ni.on("open",()=>R.classList.add("ni-open")); ni.on("close",()=>R.classList.remove("ni-open")); }catch(e){}
   ni.on("login",()=>R.classList.remove("ni-open"));
   ni.on("init",u=>onUser(u));
-  ni.on("login",u=>{ onUser(u); ni.close(); toast("Witaj, "+((u.user_metadata&&u.user_metadata.full_name)||u.email)+"!"); });
+  ni.on("login",u=>{ onUser(u); ni.close(); toast(window.AUG_NAME?"Witaj, "+window.AUG_NAME+"!":"Witaj!"); });
   ni.on("logout",()=>{ user=null; onUser(null); render(); });
   // Widżet Netlify sam się uruchamia po wczytaniu strony i wtedy obsługuje linki z maili
   // (#invite_token, #confirmation_token, #recovery_token). Drugie init() psuło zaproszenia,

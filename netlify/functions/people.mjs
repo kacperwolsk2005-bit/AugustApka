@@ -23,19 +23,35 @@ export const handler = async (event, context) => {
   const email = (user.email || "").toLowerCase();
   const isAdmin = admins.length ? admins.includes(email) : (!rec.owner || rec.owner === user.sub);
   const names = new Set(rec.osoby.map((p) => p.imie));
-  // „kim jestem na liście” wynika z imienia i nazwiska nadanego przez administratora w Netlify Identity
+  // „kim jestem na liście” wynika z imienia i nazwiska nadanego przez administratora w panelu aplikacji
   // (nie da się już samemu wskazać – ktoś wybierał kolegę). Kolejność słów i wielkość liter nie mają znaczenia.
   const key = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l")
     .split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
-  const myKey = key((user.user_metadata || {}).full_name);
+  // imiona nadaje administrator w panelu aplikacji: klucz "names" = { sub konta: "Imię Nazwisko" }
+  const nameMap = (await store.get("names", { type: "json" })) || {};
+  const myNm = nameMap[user.sub] || null;
+  const myKey = key(myNm);
+  // rejestr kont (żeby administrator widział, komu nadać imię) – zapis najwyżej raz dziennie na konto
+  const today = new Date().toISOString().slice(0, 10);
+  const signup = String((user.user_metadata || {}).full_name || "").slice(0, 80);
+  try {
+    const a = await store.get("acct/" + user.sub, { type: "json" });
+    if (!a || a.seen !== today || a.email !== (user.email || "") || a.signup !== signup)
+      await store.setJSON("acct/" + user.sub, { sub: user.sub, email: user.email || "", signup, first: (a && a.first) || today, seen: today });
+  } catch {}
   const meName = () => { if (!myKey) return null; const p = rec.osoby.find((o) => key(o.imie) === myKey); return p ? p.imie : null; };
   const out = (extra) => json(200, {
     osoby: rec.osoby, admin: isAdmin, updatedAt: rec.updatedAt,
-    me: meName(), myName: (user.user_metadata || {}).full_name || null,
-    taken: [], ...extra,
+    me: meName(), myName: myNm, taken: [], ...extra,
   });
+  const accounts = async () => {
+    const { blobs } = await store.list({ prefix: "acct/" });
+    const out = [];
+    for (const b of blobs) { const a = await store.get(b.key, { type: "json" }); if (a) out.push({ ...a, name: nameMap[a.sub] || "" }); }
+    return out.sort((x, y) => (x.name || "~" + x.email).localeCompare(y.name || "~" + y.email, "pl"));
+  };
 
-  if (event.httpMethod === "GET") return out();
+  if (event.httpMethod === "GET") return isAdmin && (event.queryStringParameters || {}).accounts ? out({ accounts: await accounts() }) : out();
   if (event.httpMethod !== "PUT" && event.httpMethod !== "POST") return json(405, { error: "Metoda niedozwolona" });
   let body;
   try { body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : (event.body || "{}")); }
@@ -43,7 +59,16 @@ export const handler = async (event, context) => {
 
   // samodzielne wskazywanie siebie wyłączone – imię nadaje administrator w Netlify Identity
   if (body.action === "claim" || body.action === "unclaim" || body.action === "release")
-    return json(403, { error: "Imię i nazwisko nadaje administrator w Netlify – napisz do niego, jeśli jest błędne" });
+    return json(403, { error: "Imię i nazwisko nadaje administrator – napisz do niego, jeśli jest błędne" });
+  if (body.action === "setName") {           // administrator nadaje imię kontu
+    if (!isAdmin) return json(403, { error: "Tylko administrator" });
+    const sub = String(body.sub || ""), nm = String(body.name || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    if (!(await store.get("acct/" + sub))) return json(404, { error: "Nie ma takiego konta" });
+    if (nm && Object.entries(nameMap).some(([s, v]) => s !== sub && key(v) === key(nm))) return json(409, { error: "To imię ma już inne konto – najpierw je tam zmień" });
+    if (nm) nameMap[sub] = nm; else delete nameMap[sub];
+    await store.setJSON("names", nameMap);
+    return out({ ok: true, accounts: await accounts() });
+  }
 
   if (!isAdmin) return json(403, { error: "Tylko administrator może zmieniać listę" });
   if (!Array.isArray(body.osoby)) return json(400, { error: "Brak listy" });

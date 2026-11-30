@@ -25,8 +25,9 @@ export const handler = async (event, context) => {
   if (!admins.length) {
     try { const ppl = await getStore("augustapka-people").get("list", { type: "json" }); isAdmin = !!(ppl && ppl.owner === user.sub); } catch {}
   }
-  const meta = user.user_metadata || {};
-  const author = cut(meta.full_name || "", 80);   // imię i nazwisko nadane przez administratora w Netlify Identity
+  let names = {};
+  try { names = (await getStore("augustapka-people").get("names", { type: "json" })) || {}; } catch {}
+  const author = cut(names[user.sub] || "", 80);   // imię i nazwisko nadane przez administratora w panelu aplikacji
 
   const view = (list) => list.map((n) => ({ id: n.id, sid: n.sid, t: n.t, md: n.md, author: n.author, at: n.at, upd: n.upd || null,
     ok: !!n.ok, okBy: n.okBy || null, mine: n.sub === user.sub }));
