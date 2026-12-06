@@ -14233,6 +14233,531 @@ try{ if(location.hash.slice(1)==="wloski"&&typeof render==="function") render();
 })();
 </script>
 <script>
+/* ===== Włoski – Kolokwium unità 1: ściąga, fiszki, ćwiczenia, próbne kolokwium ===== */
+(function(){
+if(typeof MODULES==="undefined"||!MODULES.wloski||!window.IT_TEST) return;
+const T=MODULES.wloski.tabs; if(T.find(t=>t.id==="kolok1")) return;
+const {conj,artInd,ALL}=IT_TEST;
+const strip=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+const clean=s=>String(s).toLowerCase().replace(/[’`´]/g,"'").replace(/[!?.,;:¿¡"„”()…]/g," ").replace(/\s+/g," ").replace(/\s*'\s*/g,"'").trim();
+// 2 = dobrze, 1 = dobrze bez akcentu, 0 = źle
+const judge=(a,ans)=>{ const x=clean(a); if(!x) return 0; for(const r of ans) if(x===clean(r)) return 2; for(const r of ans) if(strip(x)===strip(clean(r))) return 1; return 0; };
+const pick=(arr,n)=>{ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a.slice(0,n); };
+const lines=s=>s.trim().split("\n").map(l=>l.split("|").map(x=>x.trim()));
+
+/* ---------- dane ---------- */
+// włoski | polski | (warianty oddzielone /)
+const D={
+pow:{t:"1. Powitania, pożegnania, zawieranie znajomości",rows:lines(`
+Buongiorno!|Dzień dobry! (do ok. 16–17)
+Buonasera!|Dobry wieczór! (od ok. 17)
+Buonanotte!|Dobranoc! (przed snem)
+Ciao!|Cześć! / Pa! (nieformalnie, na powitanie i pożegnanie)
+Salve!|Dzień dobry! (neutralnie, pół-formalnie)
+Arrivederci!|Do widzenia!
+ArrivederLa!|Do widzenia! (bardzo grzecznie, do Pana / Pani)
+A presto!|Do zobaczenia wkrótce!
+A domani!/Ci vediamo domani!|Do jutra!
+Come va?|Jak leci? (nieformalnie)
+A dopo!|Na razie! / Do później!
+Ci vediamo!|Do zobaczenia! (widzimy się)
+Buona giornata!|Miłego dnia!
+Come stai?|Jak się masz? (ty)
+Come sta?|Jak się Pan / Pani ma?
+Sto bene, grazie.|Dobrze, dziękuję.
+Non c'è male.|Nieźle.
+Così così.|Tak sobie.
+E tu?|A ty?
+E Lei?|A Pan / Pani?
+Come ti chiami?|Jak masz na imię?
+Come si chiama?|Jak się Pan / Pani nazywa?
+Mi chiamo Kacper.|Nazywam się Kacper.
+Piacere!|Miło mi! (przy poznaniu)
+Piacere mio!|Mnie również miło!
+Molto lieto!|Bardzo mi miło! (mówi mężczyzna)
+Di dove sei?|Skąd jesteś?
+Di dov'è?|Skąd Pan / Pani jest?
+Sono polacco.|Jestem Polakiem.
+Sono di Cracovia.|Jestem z Krakowa.
+Quanti anni hai?|Ile masz lat?
+Ho vent'anni.|Mam dwadzieścia lat.
+Dove abiti?|Gdzie mieszkasz?
+Abito a Cracovia.|Mieszkam w Krakowie.
+Ti presento Marco.|Przedstawiam ci Marka.
+Le presento la signora Rossi.|Przedstawiam Panu / Pani panią Rossi.
+Benvenuto!|Witaj! (mężczyźnie)
+Scusa!|Przepraszam! (ty)
+Scusi!|Przepraszam! (Pan / Pani)`)},
+tel:{t:"2. Rozmowa telefoniczna, pytanie o informacje",rows:lines(`
+Pronto?|Halo? (przez telefon)
+Chi parla?|Kto mówi?
+Sono io.|To ja.
+Posso parlare con Marco?|Czy mogę rozmawiać z Markiem?
+Un attimo!/Un momento!|Chwileczkę!
+Te lo passo.|Już ci go daję (do telefonu).
+Glielo passo.|Już łączę (do Pana / Pani).
+Non c'è.|Nie ma go / jej.
+Vuole lasciare un messaggio?|Chce Pan / Pani zostawić wiadomość?
+Richiamo più tardi.|Zadzwonię później.
+Ha sbagliato numero.|Pomylił się Pan (wybrał zły numer).
+Qual è il tuo numero di telefono?|Jaki jest twój numer telefonu?
+Il mio numero è...|Mój numer to...
+Scusi, dov'è la stazione?|Przepraszam, gdzie jest dworzec?
+C'è una farmacia qui vicino?|Czy jest tu w pobliżu apteka?
+A che ora parte il treno?|O której odjeżdża pociąg?
+A che ora apre?|O której otwiera?
+A che ora chiude?|O której zamyka?
+Quanto costa?|Ile kosztuje?
+Può ripetere, per favore?|Może Pan / Pani powtórzyć?
+Come si scrive?|Jak to się pisze?
+Parli italiano?|Mówisz po włosku?
+Non capisco.|Nie rozumiem.
+Grazie mille!|Bardzo dziękuję!
+Prego!|Proszę! / Nie ma za co!
+Di niente!|Nie ma za co!
+Ciao, sono Marco.|Cześć, tu Marek. (przez telefon)
+Che cosa fai sabato?|Co robisz w sobotę?
+Scusa, per andare alla stazione?|Przepraszam, jak dojść / dojechać na dworzec? (ty)
+Scusi, per andare in centro?|Przepraszam, jak dojść do centrum? (Pan / Pani)
+Prendi il tram e scendi alla fermata...|Weź tramwaj i wysiądź na przystanku...
+Sei straniero, vero?|Jesteś obcokrajowcem, prawda?
+Sei qui per turismo?|Jesteś tu turystycznie?
+Sono qui per motivi di lavoro.|Jestem tu w sprawach zawodowych.
+Sono in Italia per studiare l'italiano.|Jestem we Włoszech, żeby uczyć się włoskiego.
+Da quanto tempo sei in Italia?|Od jak dawna jesteś we Włoszech?
+Da quanto tempo studi italiano?|Od jak dawna uczysz się włoskiego?
+Studio l'italiano da due mesi.|Uczę się włoskiego od dwóch miesięcy.
+Abito in via Mazzini, al numero 5.|Mieszkam przy ulicy Mazziniego pod numerem 5.
+un appuntamento|spotkanie, umówiona wizyta
+la metropolitana/la metro|metro`)},
+wyg:{t:"3a. Wygląd",rows:lines(`
+alto|wysoki
+basso|niski
+magro|chudy
+snello|szczupły
+grasso|gruby
+robusto|krzepki, mocno zbudowany
+giovane|młody
+anziano|starszy (o osobie)
+bello|ładny, przystojny
+carino|ładny, uroczy
+brutto|brzydki
+biondo|blondyn, jasnowłosy
+bruno/moro|brunet
+castano|szatyn (o włosach: kasztanowe)
+calvo|łysy
+i capelli lunghi|długie włosy
+i capelli corti|krótkie włosy
+i capelli lisci|proste włosy
+i capelli ricci|kręcone włosy
+gli occhi azzurri|niebieskie oczy
+gli occhi marroni/gli occhi castani|brązowe oczy
+i capelli bianchi|siwe włosy
+quasi calvo|prawie łysy
+Porti gli occhiali?|Nosisz okulary?
+porta gli occhiali|nosi okulary
+ha la barba|ma brodę
+ha i baffi|ma wąsy`)},
+cha:{t:"3b. Charakter",rows:lines(`
+simpatico|sympatyczny
+antipatico|niesympatyczny
+gentile|miły, uprzejmy
+allegro|wesoły
+triste|smutny
+timido|nieśmiały
+socievole|towarzyski
+divertente|zabawny
+noioso|nudny
+intelligente|inteligentny
+pigro|leniwy
+generoso|hojny
+avaro|skąpy
+sincero|szczery
+paziente|cierpliwy
+tranquillo|spokojny
+nervoso|nerwowy
+serio|poważny
+onesto|uczciwy
+curioso|ciekawski
+coraggioso|odważny
+sensibile|wrażliwy
+scortese|nieuprzejmy
+ottimista|optymista
+pessimista|pesymista`)},
+twa:{t:"3c. Części twarzy",rows:lines(`
+la faccia/il viso|twarz
+la fronte|czoło
+gli occhi|oczy
+il naso|nos
+la bocca|usta
+le labbra|wargi
+i denti|zęby
+le orecchie|uszy
+le guance|policzki
+il mento|podbródek
+le sopracciglia|brwi
+le ciglia|rzęsy
+i capelli|włosy
+la barba|broda (zarost)
+i baffi|wąsy
+la pelle|skóra`)},
+zaw:{t:"4. Zawody",rows:lines(`
+il medico|lekarz
+la dottoressa|lekarka, pani doktor
+il pizzaiolo|pizzaiolo (robi pizzę)
+disoccupato|bezrobotny
+l'infermiere/l'infermiera|pielęgniarz / pielęgniarka
+l'insegnante|nauczyciel(ka)
+il professore/la professoressa|profesor / profesorka, nauczyciel w szkole średniej
+lo studente/la studentessa|student / studentka
+l'avvocato|adwokat, prawnik
+l'ingegnere|inżynier
+l'impiegato/l'impiegata|urzędnik / urzędniczka, pracownik biurowy
+il commesso/la commessa|sprzedawca / sprzedawczyni
+il cameriere/la cameriera|kelner / kelnerka
+il cuoco/la cuoca|kucharz / kucharka
+il barista|barman (w barze kawowym)
+il farmacista|farmaceuta
+il poliziotto|policjant
+l'operaio|robotnik
+il contadino|rolnik
+l'autista|kierowca
+il meccanico|mechanik
+il parrucchiere|fryzjer
+il giornalista|dziennikarz
+il sacerdote/il prete|ksiądz
+il dentista|dentysta
+l'architetto|architekt
+il postino|listonosz
+l'attore/l'attrice|aktor / aktorka
+la casalinga|gospodyni domowa
+il pensionato|emeryt`)},
+mie:{t:"4. Miejsca pracy",rows:lines(`
+in ospedale|w szpitalu
+a scuola|w szkole
+all'università|na uniwersytecie
+in ufficio|w biurze
+in banca|w banku
+in negozio/in un negozio|w sklepie
+in pizzeria|w pizzerii
+al ristorante|w restauracji
+al bar|w barze, w kawiarni
+in farmacia|w aptece
+in fabbrica|w fabryce
+in campagna|na wsi
+in chiesa/in parrocchia|w kościele / w parafii
+in officina|w warsztacie
+a casa|w domu
+Che lavoro fai?|Czym się zajmujesz? (ty)
+Che lavoro fa?|Czym się Pan / Pani zajmuje?
+Faccio il medico./Sono medico.|Jestem lekarzem.
+Dove lavori?|Gdzie pracujesz?`)},
+con:{t:"Przeciwieństwa (contrari)",rows:lines(`
+chiaro ≠ scuro|jasny ≠ ciemny
+pesante ≠ leggero|ciężki ≠ lekki
+vicino a ≠ lontano da|blisko ≠ daleko od
+simpatico ≠ antipatico|sympatyczny ≠ niesympatyczny
+facile ≠ difficile|łatwy ≠ trudny
+interessante ≠ noioso|ciekawy ≠ nudny
+grande ≠ piccolo|duży ≠ mały
+gentile ≠ scortese|uprzejmy ≠ nieuprzejmy
+poco ≠ molto|mało ≠ dużo
+chiudere ≠ aprire|zamykać ≠ otwierać
+vendere ≠ comprare|sprzedawać ≠ kupować
+allegro ≠ triste|wesoły ≠ smutny
+alto ≠ basso|wysoki ≠ niski
+magro ≠ grasso|chudy ≠ gruby
+lunghi ≠ corti|długie ≠ krótkie (włosy)
+bello ≠ brutto|ładny ≠ brzydki`)},
+lex:{t:"Słownictwo z prezentacji",rows:lines(`
+la mattina|rano, przedpołudnie
+il pomeriggio|popołudnie
+la sera|wieczór
+la notte|noc
+il giorno|dzień (jako jednostka)
+la giornata|dzień (jak upływa – „Buona giornata!”)
+lunedì|poniedziałek
+martedì|wtorek
+mercoledì|środa
+giovedì|czwartek
+venerdì|piątek
+sabato|sobota
+domenica|niedziela
+i mezzi pubblici|komunikacja publiczna
+l'autobus|autobus
+il treno|pociąg
+il braccio, le braccia|ręka (ramię), ręce – l. mn. rodzaju żeńskiego!
+il dito, le dita|palec, palce – l. mn. rodzaju żeńskiego!
+dare del tu|mówić komuś na ty (sytuacja nieformalna)
+dare del Lei|mówić komuś per Pan / Pani (sytuacja formalna)`)},
+reg:{t:"9. Regiony Włoch i ich stolice",rows:lines(`
+Roma|Lazio
+Milano|Lombardia
+Torino|Piemonte
+Venezia|Veneto
+Genova|Liguria
+Bologna|Emilia-Romagna
+Firenze|Toscana
+Perugia|Umbria
+Ancona|Marche
+Napoli|Campania
+Bari|Puglia
+Palermo|Sicilia
+Cagliari|Sardegna
+Trento|Trentino-Alto Adige
+Trieste|Friuli-Venezia Giulia
+Aosta|Valle d'Aosta
+L'Aquila|Abruzzo
+Campobasso|Molise
+Potenza|Basilicata
+Catanzaro|Calabria`)}
+};
+const CITY=lines(`
+Roma|stolica Włoch; Koloseum, w środku miasta Watykan; rzeka Tybr (il Tevere)
+Milano|moda i finanse; katedra (il Duomo), teatr La Scala
+Venezia|kanały, gondole, plac św. Marka
+Firenze|kolebka renesansu; katedra, galeria Uffizi; Dante; rzeka Arno
+Napoli|pizza, Wezuwiusz, obok ruiny Pompejów
+Torino|FIAT; Całun Turyński (la Sindone)
+Bologna|najstarszy uniwersytet Europy (1088); „la dotta, la grassa, la rossa”
+Pisa|krzywa wieża (la torre pendente)
+Assisi|Umbria; św. Franciszek
+Padova|św. Antoni
+Verona|Romeo i Julia, starożytna Arena
+Genova|wielki port; Krzysztof Kolumb
+Palermo|stolica Sycylii; na Sycylii wulkan Etna`);
+const GEO=`Włochy dzielą się na <b>20 regionów</b> (le regioni). Góry: <b>Alpy</b> (le Alpi) na północy i <b>Apeniny</b> (gli Appennini) wzdłuż półwyspu. Najdłuższa rzeka: <b>Pad</b> (il Po). Największe wyspy: <b>Sycylia</b> i <b>Sardynia</b>. Na terenie Włoch leżą dwa małe państwa: <b>Watykan</b> i <b>San Marino</b>.`;
+
+// czasowniki regularne (bez nieregularnych!)
+const V_ARE="cucinare|gotować;amare|kochać;giocare|grać;durare|trwać;spiegare|wyjaśniać, tłumaczyć;parlare|mówić;abitare|mieszkać;lavorare|pracować;studiare|uczyć się, studiować;mangiare|jeść;cercare|szukać;pagare|płacić;ascoltare|słuchać;guardare|oglądać, patrzeć;aspettare|czekać;arrivare|przyjeżdżać;tornare|wracać;cominciare|zaczynać;chiamare|wołać, dzwonić;telefonare|dzwonić;comprare|kupować;imparare|uczyć się (czegoś)";
+const V_ERE="prendere|brać;leggere|czytać;scrivere|pisać;vedere|widzieć;vivere|żyć, mieszkać;credere|wierzyć;chiudere|zamykać;ripetere|powtarzać;rispondere|odpowiadać;mettere|kłaść;vendere|sprzedawać;conoscere|znać;correre|biegać;chiedere|pytać, prosić;perdere|gubić, tracić;cadere|upadać;scendere|schodzić, wysiadać;ridere|śmiać się;sorridere|uśmiechać się;promettere|obiecywać";
+const V_IRE="dormire|spać;partire|odjeżdżać;aprire|otwierać;sentire|czuć, słyszeć;offrire|oferować, częstować;seguire|śledzić, iść za";
+const V_ISC="finire|kończyć;capire|rozumieć;preferire|woleć;pulire|sprzątać;spedire|wysyłać;restituire|oddawać;reagire|reagować";
+const parseV=(s,t)=>s.split(";").map(x=>{ const [w,m]=x.split("|"); return {w,m,t}; });
+const VERBS=[...parseV(V_ARE,"are"),...parseV(V_ERE,"ere"),...parseV(V_IRE,"ire"),...parseV(V_ISC,"isc")];
+const PERS=["io","tu","lui / lei / Lei","noi","voi","loro"];
+const vForms=v=>conj(v.w,v.t);
+
+// czasowniki w zdaniach (jak na prezentacjach)
+const GAP=lines(`
+Io ___ un libro interessante. (leggere)|leggo
+Marco ___ la musica italiana. (conoscere)|conosce
+Noi ___ l'autobus alle otto. (prendere)|prendiamo
+Voi ___ poche mail. (scrivere)|scrivete
+Anna e Luca ___ una casa in centro. (vendere)|vendono
+Tu ___ un caffè al bar. (prendere)|prendi
+Io ___ otto ore ogni notte. (dormire)|dormo
+Fa caldo. ___ io la finestra? (aprire)|apro
+Voi ___ la musica? (sentire)|sentite
+Noi ___ domani per Roma. (partire)|partiamo
+Tu ___ questa frase? (capire)|capisci
+Luca ___ sempre il bagno. (pulire)|pulisce
+Noi ___ gli esercizi in classe. (finire)|finiamo
+Loro ___ arabo. (parlare)|parlano
+Lui ___ a calcio. (giocare)|gioca
+E tu? Anche tu ___? (lavorare)|lavori
+Io ___ il mare, e tu? (preferire)|preferisco
+Anna e Martina ___ la montagna. (preferire)|preferiscono
+Jan ___ subito ma male. (reagire)|reagisce
+Il film ___ due ore. (durare)|dura
+Io ___ i libri in biblioteca. (restituire)|restituisco
+La lezione ___ alle 11:00. (cominciare)|comincia
+Noi ___ il tram. (aspettare)|aspettiamo
+Voi ___ 5 euro. (pagare)|pagate
+L'insegnante ___ una parola. (spiegare)|spiega
+Loro ___ a casa. (tornare)|tornano
+Lei ___ una lettera in italiano. (scrivere)|scrive
+Loro ___ un libro in inglese. (leggere)|leggono
+Tu ___ le chiavi ogni giorno! (perdere)|perdi
+Io ___ scusa. (chiedere)|chiedo
+Mia sorella ___ a Firenze. (vivere)|vive
+Il prete ___ la messa. (celebrare)|celebra
+Il commesso ___ i clienti. (servire)|serve
+Il medico ___ le persone. (curare)|cura`);
+const COLL=lines(`
+prendere|un caffè, una decisione importante, l'autobus
+chiudere / aprire|la finestra, la porta, il quaderno
+scrivere / leggere|un messaggio, un libro, un post, la Bibbia
+perdere|il cellulare, le chiavi
+chiedere|aiuto (o pomoc), scusa (przepraszać)
+vivere|in Italia, a Firenze, in un appartamento
+vedere|molti film in lingua originale, la TV
+dormire|molto, poco
+partire|per Roma, per la Germania
+capire (isc)|l'inglese, lo spagnolo, il francese
+finire (isc)|le lezioni, di lavorare
+preferire (isc)|il mare, la montagna
+pulire (isc)|il bagno, la cucina`);
+// przymiotniki na -e i dla kontrastu na -o
+const ADJ_E="felice|szczęśliwy;grande|duży;gentile|miły;intelligente|inteligentny;triste|smutny;giovane|młody;verde|zielony;interessante|ciekawy;elegante|elegancki;divertente|zabawny;forte|silny;dolce|słodki;veloce|szybki;scortese|nieuprzejmy;facile|łatwy;difficile|trudny;inglese|angielski;francese|francuski;cinese|chiński;giapponese|japoński;portoghese|portugalski;olandese|holenderski;paziente|cierpliwy;socievole|towarzyski".split(";").map(x=>x.split("|"));
+const ADJ_O="alto|wysoki;simpatico|sympatyczny;stanco|zmęczony;italiano|włoski;polacco|polski;bravo|zdolny;allegro|wesoły;timido|nieśmiały".split(";").map(x=>x.split("|"));
+const SUBJ=[["Marco è","m",0,"Marek jest"],["Maria è","f",0,"Maria jest"],["Marco e Luca sono","m",1,"Marek i Luca są"],["Anna e Giulia sono","f",1,"Anna i Giulia są"],["Il ragazzo è","m",0,"Chłopak jest"],["La ragazza è","f",0,"Dziewczyna jest"],["I ragazzi sono","m",1,"Chłopcy są"],["Le ragazze sono","f",1,"Dziewczyny są"]];
+const adjForm=(a,g,pl)=>{ if(/e$/.test(a)) return pl?a.slice(0,-1)+"i":a;
+  const st=a.slice(0,-1); if(/co$/.test(a)){ if(g==="m"&&pl) return a==="simpatico"?"simpatici":st+"hi"; if(pl) return st+"he"; }
+  return st+(g==="m"?(pl?"i":"o"):(pl?"e":"a")); };
+
+// forma grzecznościowa
+const LEI=lines(`
+Come ti chiami?|Come si chiama?
+Come stai?|Come sta?
+Di dove sei?|Di dov'è?/Di dove è?
+Quanti anni hai?|Quanti anni ha?
+Dove abiti?|Dove abita?
+Che lavoro fai?|Che lavoro fa?
+Parli italiano?|Parla italiano?
+Sei polacco?|È polacco?
+Hai fratelli?|Ha fratelli?
+Scusa!|Scusi!
+E tu?|E Lei?
+Ti presento Marco.|Le presento Marco.
+Capisci?|Capisce?
+Lavori in ufficio?|Lavora in ufficio?
+Dormi bene?|Dorme bene?
+Finisci alle cinque?|Finisce alle cinque?
+Prendi un caffè?|Prende un caffè?
+Studi qui?|Studia qui?
+Ciao, a presto!|Arrivederci, a presto!/ArrivederLa, a presto!
+Abiti a Roma?|Abita a Roma?
+Sei straniero, vero?|È straniero, vero?
+Sei qui per turismo?|È qui per turismo?
+Da quanto tempo sei in Italia?|Da quanto tempo è in Italia?
+Da quanto tempo studi italiano?|Da quanto tempo studia italiano?
+Scusa, per andare in centro?|Scusi, per andare in centro?
+Dove lavori?|Dove lavora?
+Porti gli occhiali?|Porta gli occhiali?`);
+const ITQ=lines(`
+Stolica Włoch to…|Roma
+Najsłynniejszy zabytek Rzymu to…|il Colosseo/Colosseo
+Skąd pochodzi Dante?|Firenze/da Firenze/di Firenze
+Gdzie stoi krzywa wieża?|Pisa/a Pisa
+Skąd pochodzi FIAT?|Torino/da Torino
+Miasto mody to…|Milano
+Najsłynniejszy teatr Mediolanu to…|La Scala/la Scala/il Teatro alla Scala
+Gdzie są plac i bazylika św. Marka?|Venezia/a Venezia
+Z czego słynie Werona?|Romeo e Giulietta/Romeo i Julia
+Jak nazywa się wulkan koło Neapolu?|il Vesuvio/Vesuvio
+Jak nazywa się wulkan na Sycylii?|l'Etna/Etna
+Gdzie urodził się św. Franciszek?|Assisi/ad Assisi
+Gdzie jest Całun (la Sindone)?|Torino/a Torino
+Najdłuższa rzeka Włoch to…|il Po/Po
+Rzeka w Rzymie to…|il Tevere/Tevere
+Rzeka we Florencji to…|l'Arno/Arno`);
+
+// rzeczowniki do rodzajnika nieokreślonego (słownik aplikacji + pewne przypadki szczególne)
+const SPEC=[["studente","m"],["zaino","m"],["specchio","m"],["sport","m"],["psicologo","m"],["zio","m"],["gnomo","m"],["yogurt","m"],["amico","m"],["albero","m"],["ospedale","m"],["uomo","m"],["amica","f"],["ora","f"],["isola","f"],["università","f"],["studentessa","f"],["zia","f"],["scuola","f"],["idea","f"]];
+const NOUNS=(()=>{ const m=new Map(); SPEC.forEach(([w,g])=>m.set(w,{w,g})); ALL.filter(x=>x.type==="noun"&&(x.g==="m"||x.g==="f")&&/^[a-zàèéìòóù]+$/.test(x.w)).forEach(x=>{ if(!m.has(x.w)) m.set(x.w,{w:x.w,g:x.g,m:x.m}); }); return [...m.values()]; })();
+const artWhy=(w,g)=>{ const a=artInd(w,g); return a==="uno"?"uno – rodzaj męski przed s + spółgłoską, z, ps, gn, y":a==="un'"?"un' – rodzaj żeński przed samogłoską (z apostrofem)":a==="una"?"una – rodzaj żeński przed spółgłoską":"un – rodzaj męski (także przed samogłoską: un amico, bez apostrofu)"; };
+
+/* ---------- generatory zadań ---------- */
+const alt=s=>s.split("/").map(x=>x.trim());
+const fromRows=(rows,dirIT=true)=>rows.map(r=>dirIT?{q:r[1],a:alt(r[0]),why:r[0]}:{q:r[0],a:alt(r[1]),why:r[1]});
+const SEC=[
+ {k:"pow",t:"Powitania i znajomości",it:"Napisz po włosku",gen:()=>fromRows(D.pow.rows)},
+ {k:"tel",t:"Telefon i informacje",it:"Napisz po włosku",gen:()=>fromRows(D.tel.rows)},
+ {k:"opis",t:"Opisywanie osób",it:"Napisz po włosku (części twarzy z rodzajnikiem)",gen:()=>[...fromRows(D.wyg.rows),...fromRows(D.cha.rows),...fromRows(D.twa.rows)]},
+ {k:"zaw",t:"Zawody i miejsca pracy",it:"Napisz po włosku (zawody z rodzajnikiem)",gen:()=>[...fromRows(D.zaw.rows),...fromRows(D.mie.rows)]},
+ {k:"odm",t:"Odmiana czasowników regularnych",it:"Wpisz formę czasu teraźniejszego",gen:()=>VERBS.flatMap(v=>{ const f=vForms(v); if(!f) return []; return f.map((x,i)=>({q:PERS[i]+" ___ ("+v.w+" – "+v.m+")",a:[x],why:v.w+": "+f.join(", ")+(v.t==="isc"?" (typ -isco)":"")})); })},
+ {k:"adj",t:"Przymiotniki na -e",it:"Wpisz przymiotnik w odpowiedniej formie",gen:()=>{ const out=[]; SUBJ.forEach(([s,g,pl,pp])=>{ ADJ_E.forEach(([a,m])=>out.push({q:s+" ___ ("+a+" – "+m+")",a:[adjForm(a,g,pl)],why:a+" → l. poj. "+a+" (m. i ż.), l. mn. "+a.slice(0,-1)+"i"})); ADJ_O.forEach(([a,m])=>out.push({q:s+" ___ ("+a+" – "+m+")",a:[adjForm(a,g,pl)],why:"dla porównania przymiotnik na -o: "+[adjForm(a,"m",0),adjForm(a,"f",0),adjForm(a,"m",1),adjForm(a,"f",1)].join(" / ")})); }); return out; }},
+ {k:"art",t:"Rodzajnik nieokreślony",it:"Wpisz rodzajnik: un, uno, una albo un'",gen:()=>NOUNS.map(n=>({q:"___ "+n.w+(n.m?" ("+String(n.m).split(/[,(;]/)[0].trim()+")":""),a:[artInd(n.w,n.g)],why:artWhy(n.w,n.g)}))},
+ {k:"lei",t:"Forma grzecznościowa",it:"Zamień na formę grzecznościową (Lei)",gen:()=>LEI.map(r=>({q:r[0],a:alt(r[1]),why:alt(r[1])[0]+" – Lei + czasownik w 3. os. l. poj."}))},
+ {k:"zd",t:"Czasowniki w zdaniach",it:"Wpisz czasownik w odpowiedniej formie",gen:()=>GAP.map(r=>({q:r[0],a:alt(r[1]),why:r[1]}))},
+ {k:"con",t:"Przeciwieństwa i słownictwo",it:"Napisz po włosku",gen:()=>[...D.con.rows.flatMap(r=>{ const [a,b]=r[0].split("≠").map(x=>x.trim()); const [pa,pb]=r[1].split("≠").map(x=>x.trim()); return [{q:"Przeciwieństwo: "+a+" ≠ ___",a:[b],why:r[0]},{q:pa,a:[a],why:a}]; }),...fromRows(D.lex.rows)]},
+ {k:"reg",t:"Regiony i miasta",it:"Podaj region, stolicę albo odpowiedz krótko",gen:()=>[...D.reg.rows.flatMap(r=>[{q:"W jakim regionie leży "+r[0]+"?",a:alt(r[1]),why:r[0]+" – "+r[1]},{q:"Stolica regionu "+r[1]+" to…",a:alt(r[0]),why:r[1]+" – "+r[0]}]),...ITQ.map(r=>({q:r[0],a:alt(r[1]),why:alt(r[1])[0]}))]}
+];
+const SEC_N={pow:4,tel:4,opis:5,zaw:5,odm:6,zd:5,adj:5,art:6,lei:5,con:3,reg:4};
+
+/* ---------- widoki ---------- */
+function quizBox(items){
+  const box=h("div",{class:"stack",style:"gap:8px;margin-top:8px"});
+  const rows=items.map(it=>{ const inp=h("input",{class:"input k1-in",autocomplete:"off",autocapitalize:"off",spellcheck:"false"}); const fb=h("div",{class:"small"});
+    box.append(h("div",{},h("div",{class:"small",style:"margin-bottom:3px"},it.q),inp,fb)); return {it,inp,fb}; });
+  return {box,max:items.length,grade(){ let g=0; rows.forEach(({it,inp,fb})=>{ const r=judge(inp.value,it.a); g+=r===2?1:r===1?.5:0; inp.disabled=true;
+      inp.style.borderColor=r===2?"var(--ok,#3a8)":r===1?"#f2b705":"var(--terra,#c55)";
+      fb.innerHTML=r===2?"✓":(r===1?"½ – brak akcentu lub apostrofu: ":"✗ ")+(r===2?"":"<b>"+esc(it.a[0])+"</b>")+(r<2&&it.why&&it.why!==it.a[0]?" <span class=\"muted\">("+esc(it.why)+")</span>":""); });
+    return [g,rows.length]; }};
+}
+function enterNav(wrap,btn){ wrap.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.matches(".k1-in")){ e.preventDefault(); const ins=$$(".k1-in",wrap).filter(x=>!x.disabled); const i=ins.indexOf(e.target); if(i>=0&&i<ins.length-1) ins[i+1].focus(); else btn.click(); } }); }
+const pct=(g,m)=>Math.round(g/m*100);
+const fmtp=x=>String(x).replace(".",",");
+
+function cheatView(el){
+  const tbl=(rows,h1,h2)=>h("div",{class:"table-wrap"},h("table",{class:"nt"},h("thead",{},h("tr",{},h("th",{},h1),h("th",{},h2))),h("tbody",{},rows.map(r=>h("tr",{},h("td",{},h("b",{},r[0])),h("td",{},r[1]))))));
+  const det=(title,...kids)=>h("details",{class:"card",style:"margin-bottom:8px"},h("summary",{style:"cursor:pointer;font-weight:700"},title),h("div",{style:"margin-top:8px"},...kids));
+  const vt=(w,t)=>{ const f=conj(w,t); return h("td",{},h("b",{},w),h("br"),h("span",{class:"small"},f.join(", "))); };
+  el.append(h("div",{class:"card stack"},h("div",{class:"c-lbl"},"Kolokwium – riassunto: unità 1"),
+    h("p",{class:"small",style:"margin:0"},"Obowiązuje wszystko, co w podręczniku i na prezentacjach. Termin podadzą osobno."),
+    h("ol",{class:"small",style:"margin:0;padding-left:20px"},["Formuły powitania i pożegnania; zawieranie znajomości","Rozmowa telefoniczna, pytanie o informacje i podawanie ich","Opisywanie osób: wygląd, charakter, części twarzy","Zawody i miejsca pracy","Odmiana czasowników regularnych trzech koniugacji (czas teraźniejszy)","Przymiotniki na -e","Formy rodzajnika nieokreślonego","Forma grzecznościowa","(Podstawowe informacje o regionach i miastach Włoch)"].map(x=>h("li",{},x))),
+    h("p",{class:"small muted",style:"margin:0"},"Najpierw przeczytaj ściągę, potem przećwicz fiszki i ćwiczenia, a na koniec zrób próbne kolokwium.")),
+  det("1. Powitania, pożegnania, znajomości",tbl(D.pow.rows,"po włosku","po polsku"),h("p",{class:"small muted"},"Buongiorno mówimy mniej więcej do 16–17, potem Buonasera. Ciao – tylko do osób, z którymi jesteśmy na ty. Do Pana / Pani: Buongiorno, ArrivederLa, Come sta?")),
+  det("2. Telefon i informacje",tbl(D.tel.rows,"po włosku","po polsku"),h("p",{class:"small muted"},"Pytania z powtórki: Come ti chiami? · Come stai? · Cosa studi? · Da quanto tempo studi…? · Di dove sei? · Dove abiti? · Che lingue parli? · Cosa prendi per andare all'università? · Cosa fai la sera? · Quante ore dormi ogni notte?")),
+  det("3. Opisywanie osób",h("p",{class:"small"},"Przykład: <i>È simpatica, bruna, alta e magra, ha i capelli non molto lunghi e gli occhi marroni, grandi e bellissimi.</i> – przymiotnik zgadza się z osobą: alto / alta / alti / alte. Pytania: <i>Porti gli occhiali? Sei calvo? Hai la barba? Hai i baffi?</i>"),tbl(D.wyg.rows,"wygląd","po polsku"),tbl(D.cha.rows,"charakter","po polsku"),tbl(D.twa.rows,"twarz","po polsku")),
+  det("4. Zawody i miejsca pracy",h("p",{class:"small"},"Che lavoro fai? – <b>Faccio il medico.</b> / <b>Sono medico.</b> (przy „sono” bez rodzajnika!). Gdzie: <b>in</b> ospedale, ufficio, banca, farmacia, fabbrica · <b>a</b> scuola, casa · <b>al</b> ristorante, bar."),tbl(D.zaw.rows,"zawód","po polsku"),tbl(D.mie.rows.slice(0,16),"miejsce","po polsku"),
+    h("ul",{class:"small",html:"<li><i>Il medico cura le persone e prescrive le medicine.</i></li><li><i>L'impiegato lavora in ufficio.</i></li><li><i>Il prete celebra la messa e guida la formazione spirituale.</i></li><li><i>Il commesso serve i clienti di un negozio.</i></li><li><i>L'insegnante insegna a scuola.</i> · <i>Il professore insegna all'università e scrive articoli.</i></li><li><i>Il pizzaiolo prepara la pizza.</i> · <i>Il cuoco prepara da mangiare.</i></li><li><i>Il cameriere serve i clienti di un ristorante.</i> · <i>L'infermiere aiuta il medico e si prende cura dei pazienti.</i></li>"})),
+  det("5. Czasowniki regularne – czas teraźniejszy",
+    h("div",{class:"table-wrap"},h("table",{class:"nt"},h("thead",{},h("tr",{},h("th",{},""),h("th",{},"-are: parlare"),h("th",{},"-ere: prendere"),h("th",{},"-ire: dormire"),h("th",{},"-ire (-isco): finire"))),
+      h("tbody",{},PERS.map((p,i)=>h("tr",{},h("td",{},h("b",{},p)),...[["parlare","are"],["prendere","ere"],["dormire","ire"],["finire","isc"]].map(([w,t])=>h("td",{},conj(w,t)[i]))))))),
+    h("ul",{class:"small",html:"<li>Końcówki: <b>-are</b> o, i, a, iamo, ate, ano · <b>-ere</b> o, i, e, iamo, ete, ono · <b>-ire</b> o, i, e, iamo, ite, ono.</li><li><b>-isco</b> (finire, capire, preferire, pulire, spedire, restituire): <b>-isc-</b> w io, tu, lui, loro: finisco, finisci, finisce, finiamo, finite, finiscono.</li><li><b>-care / -gare</b> dostają <b>h</b> przed i: cerchi, cerchiamo; paghi, paghiamo.</li><li><b>-iare</b> nie podwaja i: studi, studiamo; mangi, mangiamo.</li><li>Zaimek osobowy zwykle się pomija: <i>Parlo italiano.</i></li>"}),
+    h("p",{class:"small"},"<b>Czasowniki z prezentacji:</b> -are: abitare, chiamare, comprare, mangiare, studiare, aspettare, guardare, giocare, ascoltare, cucinare, lavorare, amare, parlare, arrivare · -ere: chiudere, leggere, vedere, prendere, chiedere, vivere, perdere, scrivere, vendere, mettere, cadere, scendere, ridere, sorridere · -ire: aprire, dormire, partire (da, per), offrire · -isco: finire, capire, pulire, preferire, spedire (+ restituire, reagire)."),
+    tbl(COLL,"czasownik","z czym (kolokacje)")),
+  det("6. Przymiotniki na -e",h("p",{class:"small"},"Przymiotnik na <b>-e</b> ma jedną formę dla rodzaju męskiego i żeńskiego: <b>-e</b> w liczbie pojedynczej, <b>-i</b> w mnogiej. <i>Marco è felice – Maria è felice – Marco e Maria sono felici – Le ragazze sono inglesi.</i> Przymiotnik na <b>-o</b> ma cztery formy: alto, alta, alti, alte."),
+    h("p",{class:"small"},ADJ_E.map(([a,m])=>"<b>"+a+"</b> ("+m+")").join(" · "))),
+  det("7. Rodzajnik nieokreślony",h("div",{class:"table-wrap"},h("table",{class:"nt",html:"<thead><tr><th>Rodzajnik</th><th>Kiedy</th><th>Przykłady</th></tr></thead><tbody><tr><td><b>un</b></td><td>rodzaj męski – zwykle, także przed samogłoską (bez apostrofu!)</td><td>un libro, un amico, un ospedale</td></tr><tr><td><b>uno</b></td><td>rodzaj męski przed s + spółgłoską, z, ps, gn, y</td><td>uno studente, uno zaino, uno psicologo, uno yogurt</td></tr><tr><td><b>una</b></td><td>rodzaj żeński przed spółgłoską</td><td>una casa, una studentessa, una zia</td></tr><tr><td><b>un'</b></td><td>rodzaj żeński przed samogłoską</td><td>un'amica, un'isola, un'ora</td></tr></tbody>"})),h("p",{class:"small muted"},"Liczby mnogiej rodzajnik nieokreślony nie ma (zamiast niego: dei, degli, delle – „jakieś”).")),
+  det("8. Forma grzecznościowa",h("p",{class:"small"},"Do Pana / Pani mówimy <b>Lei</b> (wielką literą) i używamy czasownika w <b>3. osobie liczby pojedynczej</b> – tak jak do „on / ona”. Przymiotnik zgadza się z płcią rozmówcy: <i>Lei è polacco?</i> (do mężczyzny), <i>Lei è polacca?</i> (do kobiety). Do kilku osób zwykle mówi się <b>voi</b>."),tbl(LEI,"ty (tu)","Pan / Pani (Lei)")),
+  det("9. Regiony i miasta",h("p",{class:"small",html:GEO}),tbl(D.reg.rows,"stolica","region"),tbl(CITY,"miasto","z czego słynie"),h("p",{class:"small",html:"<b>Conosciamo l'Italia</b> (pytania z prezentacji): stolica – Roma, najsłynniejszy zabytek – il Colosseo · Dante – z Florencji · krzywa wieża – Pisa · FIAT – Torino · miasto mody – Milano, teatr La Scala · plac i bazylika św. Marka – Venezia · Verona – Romeo i Julia (i Arena) · wulkan koło Neapolu – il Vesuvio · Sycylia – Etna, morze, kuchnia (np. cannoli, arancini) · najpiękniejsze plaże – najczęściej wskazuje się Sardynię i Sycylię."})),
+  det("Przeciwieństwa i słownictwo",tbl(D.con.rows,"po włosku","po polsku"),tbl(D.lex.rows,"po włosku","po polsku")));
+}
+
+function decks(){ const mk=(id,name,rows)=>({id:"k1:"+id,name,cards:rows.map(r=>({id:r[0],front:r[1],back:alt(r[0])[0],alts:alt(r[0])}))});
+  return [mk("pow","Powitania i znajomości",D.pow.rows),mk("tel","Telefon i informacje",D.tel.rows),mk("wyg","Opis: wygląd",D.wyg.rows),mk("cha","Opis: charakter",D.cha.rows),mk("twa","Części twarzy",D.twa.rows),mk("zaw","Zawody",D.zaw.rows),mk("mie","Miejsca pracy",D.mie.rows),mk("lex","Słownictwo z prezentacji",D.lex.rows),
+    {id:"k1:con",name:"Przeciwieństwa",cards:D.con.rows.map(r=>{ const [a,b]=r[0].split("≠").map(x=>x.trim()); return {id:r[0],front:a+" ≠ ?",back:b,alts:[b]}; })},
+    {id:"k1:zd",name:"Czasowniki w zdaniach",cards:GAP.map(r=>({id:r[0],front:r[0],back:r[1],alts:alt(r[1])}))},
+    {id:"k1:lei",name:"Forma grzecznościowa (ty → Pan/Pani)",cards:LEI.map(r=>({id:r[0],front:r[0]+"  →  Lei?",back:alt(r[1])[0],alts:alt(r[1])}))},
+    {id:"k1:adj",name:"Przymiotniki na -e",cards:ADJ_E.map(([a,m])=>({id:a,front:m,back:a,alts:[a]}))},
+    {id:"k1:reg",name:"Regiony: stolica → region",cards:D.reg.rows.map(r=>({id:r[0],front:r[0]+" – region?",back:r[1],alts:alt(r[1])}))}]; }
+const nx=s=>strip(clean(s));
+const match=(g,b,card)=>card&&card.alts?card.alts.some(a=>nx(a)===nx(g)):nx(g)===nx(b);
+
+function drillView(el){
+  let k=Store.get("k1:sec","odm");
+  const chips=h("div",{class:"chips sm",style:"margin-bottom:10px"},SEC.map(s=>h("button",{class:"chip"+(s.k===k?" on":""),onclick:()=>{ Store.set("k1:sec",s.k); el.innerHTML=""; drillView(el); }},s.t)));
+  const sec=SEC.find(s=>s.k===k)||SEC[4]; const wrap=h("div"); el.append(chips,wrap);
+  const round=()=>{ wrap.innerHTML=""; const qb=quizBox(pick(sec.gen(),8)); const res=h("div"); const btn=h("button",{class:"btn pri",style:"margin-top:12px"},"Sprawdź");
+    btn.onclick=()=>{ if(btn.dataset.done) return round(); const [g,m]=qb.grade(); btn.dataset.done=1; btn.textContent="Nowa porcja →"; setTimeout(()=>btn.focus(),0);
+      res.innerHTML=""; res.append(h("div",{class:"feedback "+(g/m>=.8?"ok":"bad"),html:"Wynik: <b>"+fmtp(g)+" / "+m+"</b> ("+pct(g,m)+"%)"+(g/m<.8?" – przejrzyj poprawki pod zadaniami i weź nową porcję.":" – świetnie!")})); };
+    wrap.append(h("div",{class:"card"},h("b",{},sec.t),h("div",{class:"small muted"},sec.it),qb.box),btn,res); enterNav(wrap,btn); setTimeout(()=>{ const f=$(".k1-in",wrap); if(f) f.focus(); },30); };
+  round();
+}
+
+function testView(el){
+  const parts=SEC.map(s=>({s,qb:quizBox(pick(s.gen(),SEC_N[s.k]))})); const MAX=parts.reduce((a,p)=>a+p.qb.max,0);
+  const res=h("div"); const btn=h("button",{class:"btn pri",style:"margin-top:14px"},"Zakończ i oceń");
+  const H=Store.get("k1:hist",[]);
+  el.append(h("p",{class:"small muted",style:"margin:0 0 10px"},"Losowy zestaw ze wszystkich 9 punktów zakresu, "+MAX+" punktów. Brak akcentu lub apostrofu to pół punktu. Każde podejście losuje inne przykłady."+(H.length?" Twoje wyniki: "+H.slice(-6).map(x=>x.d.split("-").reverse().slice(0,2).join(".")+" "+x.p+"%").join(" · "):"")),
+    ...parts.map(({s,qb})=>h("div",{class:"card",style:"margin-bottom:10px"},h("div",{style:"display:flex;justify-content:space-between;gap:8px"},h("b",{},s.t),h("span",{class:"small muted mono"},"/"+qb.max)),h("div",{class:"small muted"},s.it),qb.box)),btn,res);
+  enterNav(el,btn);
+  btn.onclick=()=>{ if(btn.dataset.done){ el.innerHTML=""; testView(el); scrollTo({top:0}); return; }
+    let g=0; const per=parts.map(({s,qb})=>{ const [a,m]=qb.grade(); g+=a; return [s,a,m]; }); btn.dataset.done=1; btn.textContent="↻ Nowe próbne kolokwium";
+    const p=pct(g,MAX); H.push({d:new Date().toISOString().slice(0,10),p}); Store.set("k1:hist",H.slice(-30));
+    const weak=per.filter(([s,a,m])=>a/m<.7);
+    res.innerHTML=""; res.append(h("div",{class:"feedback "+(p>=70?"ok":"bad"),html:"<b>"+fmtp(g)+" / "+MAX+" – "+p+"%</b><br>"+per.map(([s,a,m])=>s.t+": "+fmtp(a)+"/"+m).join(" · ")+(weak.length?"<br>Do powtórki: <b>"+weak.map(([s])=>s.t).join(", ")+"</b> – w zakładce „Ćwiczenia” wybierz ten punkt.":"")}));
+    res.scrollIntoView({behavior:"smooth",block:"center"}); };
+}
+
+function view(el){
+  el.innerHTML=""; let mode=Store.get("k1:mode","sciaga");
+  const M=[["sciaga","📋 Zakres i ściąga"],["fiszki","🧠 Fiszki"],["cwicz","✏️ Ćwiczenia"],["test","📝 Próbne kolokwium"]];
+  const tabs=h("div",{class:"chips",style:"margin-bottom:12px"},M.map(([k,l])=>h("button",{class:"chip"+(k===mode?" on":""),onclick:()=>{ Store.set("k1:mode",k); view(el); }},l)));
+  const body=h("div"); el.append(tabs,body);
+  if(mode==="sciaga") cheatView(body);
+  else if(mode==="fiszki"){ body.append(h("p",{class:"small muted",style:"margin:0 0 10px"},"Widzisz po polsku – wpisujesz po włosku. Błędne wracają w turach, ⭐ gwiazdki, 📦 paczki po 5, 📅 powtórki w odstępach.")); const w=h("div"); body.append(w); flashcardsView(w,decks(),{allowTyping:false,typing:true,dirs:[["front","back","polski → włoski"]],match}); }
+  else if(mode==="cwicz") drillView(body); else testView(body);
+}
+T.splice(0,0,{id:"kolok1",label:"🎯 Kolokwium – unità 1",render:view});
+window.IT_K1={D,SEC,VERBS,decks};
+})();
+</script>
+
+<script>
 /* ===== Notatki od rocznika – udostępnione przez kolegów, z podpisem autora (Netlify Function: shared-notes) ===== */
 (function(){
 const API="/.netlify/functions/shared-notes";
