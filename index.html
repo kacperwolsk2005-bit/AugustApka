@@ -11745,11 +11745,19 @@ function lastAccent(sy){ const n=sy.length; let L=-1; for(let i=n-1;i>=0;i--) if
   if(L===n-1&&n>1) return n-2;
   return L; }
 const isWordStart=(sy,i)=>i===0||sy[i-1].w!==sy[i].w;
+/* jednosylabowe słowa nieakcentowane (spójniki, przyimki, partykuły) – nie dostają akcentu formuły („czynem i prawdą”: akcent na „czy-”, nie na „i”) */
+const CLITIC=/^(i|a|w|we|z|ze|o|u|do|na|od|po|za|ku|bez|dla|nad|pod|przed|przez|przy|nie|się|że|by|bo|lub|lecz|czy|ni|zaś|jak|gdy|aż|już|też|li|go|mu|mi|ci|cię|mię|je|ją|jest)$/i;
 function pickBefore(sy,A,preferMono){ const C2=[A-2,A-3,A-1].filter(i=>i>=0);
   if(!C2.length) return -1;
   const prev=(()=>{ for(let i=A-1;i>=Math.max(0,A-3);i--) if(sy[i].acc&&sy[i].fix) return i; return -1; })(); if(prev>=0) return prev;
-  if(preferMono){ const m=C2.find(i=>sy[i].mono); if(m!=null) return m; }
-  const w=C2.find(i=>isWordStart(sy,i)&&!(sy[i].mono&&!preferMono)); if(w!=null) return w;
+  const cl=i=>CLITIC.test(sy[i].t.replace(/[^\p{L}]/gu,""));
+  // 1) prawdziwy akcent poprzedniego słowa tuż obok (czy-nem i prawdą, Je-zu-sa Chrystusa, mó-wi Pan Bóg)
+  const ac=[A-2,A-3].find(i=>i>=0&&sy[i].acc&&!sy[i].mono); if(ac!=null) return ac;
+  // 2) akcentowane słowo jednosylabowe (Bóg jest miłością) – bez spójników i przyimków
+  if(preferMono){ const m=C2.find(i=>sy[i].mono&&!cl(i)); if(m!=null) return m; }
+  // 3) akcent o sylabę dalej (oj-ców przez proroków)
+  if(A-4>=0&&sy[A-4].acc&&!sy[A-4].mono) return A-4;
+  const w=C2.find(i=>isWordStart(sy,i)&&!(sy[i].mono&&(!preferMono||cl(i)))); if(w!=null) return w;
   const w2=C2.find(i=>isWordStart(sy,i)); if(w2!=null) return w2;
   return C2[0]; }
 /* ---- formuły: każda sylaba → {p:[wysokości], acc, mora, epi} ---- */
