@@ -4609,6 +4609,7 @@ const SEED_EVENTS=[
  {id:"s23",subj:"hk",type:"Zadanie domowe",title:"Prezentacja (ok. 30 min): Chrześcijańscy władcy i rozwój misji Kościoła – chrystianizacja w V w.",date:"2026-12-15"},
  {id:"s24",subj:"",type:"Inne",title:"Zajęcia zdalne (przed świętami)",date:"2026-12-22"},
  {id:"s25",subj:"",type:"Inne",title:"Zajęcia zdalne (przed świętami)",date:"2026-12-23"},
+ {id:"s26",subj:"wloski",type:"Kolokwium",title:"Kolokwium z włoskiego – unità 1 (rodzajniki, dialogi, zawody i miejsca pracy, opis wyglądu, koniugacja, przymiotniki)",date:"2026-12-11"},
  {id:"s9",subj:"fczl",type:"Przypomnienie",title:"Przypomnieć wykładowcy: cały wykład o „Osobie i czynie” K. Wojtyły (prosił o to na wykładzie 4)",date:"2026-11-10"}
 ];
 /* ---------- kalendarium seminarium (rok akad. 2026/27) – tylko to, co dotyczy I roku (+ Admissio i posługi III/IV r.) ---------- */
@@ -14658,6 +14659,68 @@ const artWhy=(w,g)=>{ const a=artInd(w,g); return a==="uno"?"uno – rodzaj męs
 /* ---------- generatory zadań ---------- */
 const alt=s=>s.split("/").map(x=>x.trim());
 const fromRows=(rows,dirIT=true)=>rows.map(r=>dirIT?{q:r[1],a:alt(r[0]),why:r[0]}:{q:r[0],a:alt(r[1]),why:r[1]});
+/* ---------- zadania jak na kolokwium (relacja grupy, która już pisała) ---------- */
+const K1DIAL=lines(`
+— ___? <span class="muted">(Halo?)</span> — Ciao, sono Marco.|Pronto
+— Pronto, ___? <span class="muted">(kto mówi?)</span> — Sono Anna.|chi parla
+— Posso parlare con Paolo? — ___! <span class="muted">(Chwileczkę!)</span> Te lo passo.|Un attimo/Un momento
+— C'è Giulia? — No, mi dispiace, ___. <span class="muted">(nie ma jej)</span>|non c'è
+— Vuole lasciare un ___? <span class="muted">(wiadomość)</span> — No, grazie, richiamo più tardi.|messaggio
+— Pronto, c'è Luca? — No, ha sbagliato ___. <span class="muted">(numer)</span>|numero
+— Grazie mille! — ___! <span class="muted">(Nie ma za co!)</span>|Prego/Di niente
+— Ciao, come ___? <span class="muted">(jak się masz?)</span> — Bene, grazie!|stai
+— Buongiorno, signora Rossi, come ___? <span class="muted">(jak się Pani ma?)</span> — Bene, grazie.|sta
+— Come ti ___? <span class="muted">(jak masz na imię?)</span> — Mi chiamo Luca.|chiami
+— Di dove ___? <span class="muted">(skąd jesteś?)</span> — Sono di Cracovia.|sei
+— Piacere! — ___! <span class="muted">(Miło mi!)</span>|Piacere/Piacere mio
+— Arrivederci, signora! — ___! <span class="muted">(Do widzenia – do Pana / Pani)</span>|ArrivederLa/Arrivederci
+— Scusi, dov'è la stazione? — ___? <span class="muted">(Może Pan powtórzyć?)</span>|Può ripetere/Può ripetere, per favore
+— Che lavoro ___? <span class="muted">(czym się zajmujesz?)</span> — Faccio il medico.|fai
+— Dove ___? <span class="muted">(gdzie pracujesz?)</span> — Lavoro in banca.|lavori
+— Scusi, a che ora ___ il treno? <span class="muted">(odjeżdża)</span> — Alle otto.|parte
+— Quanto ___? <span class="muted">(ile kosztuje?)</span> — Due euro.|costa`);
+// zawód | miejsce (warianty /)
+const PAIRS=lines(`
+il medico|in ospedale
+l'infermiere/l'infermiera|in ospedale
+l'insegnante|a scuola
+il professore/la professoressa|all'università
+l'impiegato/l'impiegata|in ufficio/in banca
+il commesso/la commessa|in negozio/in un negozio
+il pizzaiolo|in pizzeria
+il cuoco/la cuoca|al ristorante
+il cameriere/la cameriera|al ristorante/al bar
+il barista|al bar
+il farmacista|in farmacia
+l'operaio|in fabbrica
+il contadino|in campagna
+il sacerdote/il prete|in chiesa/in parrocchia
+il meccanico|in officina
+la casalinga|a casa`);
+// miejsce → zawód: tylko miejsca jednoznaczne (bez rodzajnika też zaliczamy)
+const PLACE_Q=[["in farmacia","il farmacista"],["in fabbrica","l'operaio"],["in campagna","il contadino"],["in officina","il meccanico"],["in pizzeria","il pizzaiolo"],["a scuola","l'insegnante"],["in negozio","il commesso/la commessa"],["in chiesa","il sacerdote/il prete"],["a casa","la casalinga"],["al bar","il barista/il cameriere/la cameriera"]];
+const noArt=a=>a.split("/").flatMap(x=>[x,x.replace(/^(il|lo|la|l')\s?/,"")]);
+// opis wyglądu: zdanie po polsku | wzór / warianty
+const OPIS=lines(`
+Marco jest wysoki i szczupły.|Marco è alto e magro./Marco è alto e snello.
+Anna jest niska i ma długie włosy.|Anna è bassa e ha i capelli lunghi.
+Paolo jest prawie łysy i nosi okulary.|Paolo è quasi calvo e porta gli occhiali.
+Giulia ma niebieskie oczy i kręcone włosy.|Giulia ha gli occhi azzurri e i capelli ricci./Giulia ha i capelli ricci e gli occhi azzurri.
+Pan Rossi jest starszy i ma brodę.|Il signor Rossi è anziano e ha la barba.
+Luca jest przystojny i ma wąsy.|Luca è bello e ha i baffi.
+Maria jest ładna, wysoka i szczupła.|Maria è carina, alta e magra./Maria è bella, alta e magra./Maria è carina, alta e snella./Maria è bella, alta e snella.
+Marco i Paolo są wysocy i sympatyczni.|Marco e Paolo sono alti e simpatici.
+Sara ma krótkie, proste włosy.|Sara ha i capelli corti e lisci.
+Ona ma brązowe oczy i siwe włosy.|Ha gli occhi marroni e i capelli bianchi./Lei ha gli occhi marroni e i capelli bianchi./Ha gli occhi castani e i capelli bianchi./Lei ha gli occhi castani e i capelli bianchi.
+Laura i Chiara są młode i wesołe.|Laura e Chiara sono giovani e allegre.
+On jest brunetem i jest bardzo inteligentny.|È bruno ed è molto intelligente./È moro ed è molto intelligente./È bruno e molto intelligente./È moro e molto intelligente.`);
+const REAL=[
+ {k:"art",n:6},
+ {k:"dial",t:"Zwroty w rozmowie",it:"Uzupełnij dialog (podpowiedź po polsku w nawiasie)",n:5,gen:()=>K1DIAL.map(r=>({q:r[0],a:alt(r[1]),why:alt(r[1])[0]}))},
+ {k:"para",t:"Zawody i miejsca pracy",it:"Jedno jest podane – dopisz drugie",n:6,gen:()=>[...PAIRS.map(r=>({q:"<b>"+alt(r[0])[0]+"</b> lavora ___",a:alt(r[1]),why:alt(r[0])[0]+" – "+alt(r[1]).join(" / ")})),...PLACE_Q.map(([pl,z])=>({q:"Chi lavora <b>"+pl+"</b>? ___",a:noArt(z),why:pl+" – "+z.split("/").join(" / ")}))]},
+ {k:"opis",t:"Opis wyglądu",it:"Przetłumacz na włoski (przymiotnik zgadza się z osobą!)",n:4,gen:()=>OPIS.map(r=>({q:r[0],a:alt(r[1]),why:alt(r[1])[0]}))},
+ {k:"odm",n:6},
+ {k:"adj",n:5}];
 const SEC=[
  {k:"pow",t:"Powitania i znajomości",it:"Napisz po włosku",gen:()=>fromRows(D.pow.rows)},
  {k:"tel",t:"Telefon i informacje",it:"Napisz po włosku",gen:()=>fromRows(D.tel.rows)},
@@ -14750,12 +14813,27 @@ function testView(el){
     res.scrollIntoView({behavior:"smooth",block:"center"}); };
 }
 
+function realView(el){
+  const parts=REAL.map(r=>{ const S=r.gen?r:{...SEC.find(x=>x.k===r.k),n:r.n}; return {s:S,qb:quizBox(pick(S.gen(),r.n))}; }); const MAX=parts.reduce((a,p)=>a+p.qb.max,0);
+  const res=h("div"); const btn=h("button",{class:"btn pri",style:"margin-top:14px"},"Zakończ i oceń");
+  el.append(h("div",{class:"tip small",style:"margin-bottom:10px",html:"Zadania w takiej kolejności i formie, jak na kolokwium u grupy, która już pisała: rodzajniki, dialogi, zawody i miejsca pracy, opis wyglądu, koniugacja, uzgadnianie przymiotników. "+MAX+" punktów; brak akcentu lub apostrofu to pół punktu. Przy tłumaczeniu zdań porównaj się ze wzorem – inny, ale poprawny szyk też jest dobry."}),
+    ...parts.map(({s,qb})=>h("div",{class:"card",style:"margin-bottom:10px"},h("div",{style:"display:flex;justify-content:space-between;gap:8px"},h("b",{},s.t),h("span",{class:"small muted mono"},"/"+qb.max)),h("div",{class:"small muted"},s.it),qb.box)),btn,res);
+  el.querySelectorAll(".small").forEach(x=>{ if(!x.children.length&&/<(span|b)[ >]/.test(x.textContent)) x.innerHTML=x.textContent; });
+  enterNav(el,btn);
+  btn.onclick=()=>{ if(btn.dataset.done){ el.innerHTML=""; realView(el); scrollTo({top:0}); return; }
+    let g=0; const per=parts.map(({s,qb})=>{ const [a,m]=qb.grade(); g+=a; return [s,a,m]; }); btn.dataset.done=1; btn.textContent="↻ Nowy zestaw";
+    const p=pct(g,MAX); const weak=per.filter(([s,a,m])=>a/m<.7);
+    res.innerHTML=""; res.append(h("div",{class:"feedback "+(p>=70?"ok":"bad"),html:"<b>"+fmtp(g)+" / "+MAX+" – "+p+"%</b><br>"+per.map(([s,a,m])=>s.t+": "+fmtp(a)+"/"+m).join(" · ")+(weak.length?"<br>Do powtórki: <b>"+weak.map(([s])=>s.t).join(", ")+"</b>":"")}));
+    res.scrollIntoView({behavior:"smooth",block:"center"}); };
+}
+const INFO_HTML="<b>📌 Co było na kolokwium u grupy, która już pisała:</b><ul style=\"margin:6px 0 0;padding-left:18px\"><li><b>rodzajniki nieokreślone</b> – wypisane słówka, dopisać un / uno / una / un'</li><li><b>zwroty w rozmowie</b> – uzupełnić dialogi (np. <i>Pronto!</i>)</li><li><b>zawody i miejsca pracy</b> – jedno podane, dopisać drugie</li><li><b>opis wyglądu</b> – tłumaczenie zdań z polskiego na włoski (część słówek była w poprzednich zadaniach)</li><li><b>koniugacja</b> czasowników regularnych</li><li>prawdopodobnie <b>uzgadnianie przymiotnika z rzeczownikiem</b> (słówka do wstawienia w odpowiedniej formie)</li></ul><p style=\"margin:6px 0 0\">Przećwicz to w zakładce <b>🎯 Jak na kolokwium</b>.</p>";
 function view(el){
   el.innerHTML=""; let mode=Store.get("k1:mode","sciaga");
-  const M=[["sciaga","📋 Zakres i ściąga"],["fiszki","🧠 Fiszki"],["cwicz","✏️ Ćwiczenia"],["test","📝 Próbne kolokwium"]];
+  const M=[["sciaga","📋 Zakres i ściąga"],["real","🎯 Jak na kolokwium"],["fiszki","🧠 Fiszki"],["cwicz","✏️ Ćwiczenia"],["test","📝 Próbne kolokwium"]];
   const tabs=h("div",{class:"chips",style:"margin-bottom:12px"},M.map(([k,l])=>h("button",{class:"chip"+(k===mode?" on":""),onclick:()=>{ Store.set("k1:mode",k); view(el); }},l)));
   const body=h("div"); el.append(tabs,body);
-  if(mode==="sciaga") cheatView(body);
+  if(mode==="sciaga"){ body.append(h("div",{class:"tip small",style:"margin-bottom:10px",html:INFO_HTML})); cheatView(body); }
+  else if(mode==="real") realView(body);
   else if(mode==="fiszki"){ body.append(h("p",{class:"small muted",style:"margin:0 0 10px"},"Widzisz po polsku – wpisujesz po włosku. Błędne wracają w turach, ⭐ gwiazdki, 📦 paczki po 5, 📅 powtórki w odstępach.")); const w=h("div"); body.append(w); flashcardsView(w,decks(),{allowTyping:false,typing:true,dirs:[["front","back","polski → włoski"]],match}); }
   else if(mode==="cwicz") drillView(body); else testView(body);
 }
