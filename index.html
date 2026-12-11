@@ -8186,7 +8186,7 @@ function drillView(el){
   el.append(chips,wrap);
   const round=()=>{ wrap.innerHTML=""; const sb=sectionBox(sec,sec.k==="art"?6:8);
     const res=h("div"); const btn=h("button",{class:"btn pri",style:"margin-top:12px"},"Sprawdź");
-    btn.onclick=()=>{ if(btn.dataset.done) return round(); const [g,m]=sb.grade(); btn.dataset.done=1; btn.textContent="Nowa porcja →";
+    btn.onclick=()=>{ if(btn.dataset.done){ if(Date.now()-btn.dataset.done<900) return; return round(); } const [g,m]=sb.grade(); btn.dataset.done=Date.now(); btn.textContent="Nowa porcja →";
       res.innerHTML=""; res.append(h("div",{class:"feedback "+(g/m>=.8?"ok":"bad"),html:"Wynik: <b>"+String(g).replace(".",",")+" / "+String(m).replace(".",",")+"</b> ("+Math.round(g/m*100)+"%)"+(g/m<.8?" – przejrzyj wyjaśnienia pod zadaniami i spróbuj nowej porcji.":" – świetnie!")})); };
     wrap.append(h("div",{class:"card"},h("b",{},sec.t),h("div",{class:"small muted"},sec.it+(sec.k==="art"?" – wpisz rodzajnik i liczbę mnogą z rodzajnikiem (np. i treni)":"")),sb.box),btn,res);
     wrap.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.matches(".ir-in")){ const ins=$$(".ir-in",wrap); const i=ins.indexOf(e.target); if(i>=0&&i<ins.length-1) ins[i+1].focus(); else btn.click(); } }); };
@@ -8198,8 +8198,8 @@ function testView(el){
   const res=h("div"); const btn=h("button",{class:"btn pri",style:"margin-top:14px"},"Zakończ i oceń");
   el.append(h("p",{class:"small muted",style:"margin:0 0 10px"},"Nowy zestaw w tym samym układzie co kolokwium: 7 zadań, 45 punktów. Każde podejście losuje inne przykłady. Bez zaglądania do słówek!"),
     ...parts.map(({s,sb})=>h("div",{class:"card",style:"margin-bottom:10px"},h("div",{style:"display:flex;justify-content:space-between;gap:8px"},h("b",{},s.t),h("span",{class:"small muted mono"},"/"+String(sb.max).replace(".",","))),h("div",{class:"small muted"},s.it),sb.box)),btn,res);
-  btn.onclick=()=>{ if(btn.dataset.done){ el.innerHTML=""; testView(el); scrollTo({top:0}); return; }
-    let g=0; const per=parts.map(({s,sb})=>{ const [a,m]=sb.grade(); g+=a; return [s,a,m]; }); btn.dataset.done=1; btn.textContent="↻ Nowe próbne kolokwium";
+  btn.onclick=()=>{ if(btn.dataset.done){ if(Date.now()-btn.dataset.done<900) return; el.innerHTML=""; testView(el); scrollTo({top:0}); return; }
+    let g=0; const per=parts.map(({s,sb})=>{ const [a,m]=sb.grade(); g+=a; return [s,a,m]; }); btn.dataset.done=Date.now(); btn.textContent="↻ Nowe próbne kolokwium";
     const pct=Math.round(g/45*100); const H=Store.get("ir:hist",[]); H.push({d:new Date().toISOString().slice(0,10),s:g}); Store.set("ir:hist",H.slice(-30));
     const weak=per.filter(([s,a,m])=>a/m<.7);
     res.innerHTML=""; res.append(h("div",{class:"feedback "+(pct>=70?"ok":"bad"),html:`<b>${String(g).replace(".",",")} / 45 – ${pct}%</b> (na kolokwium: 27,5 / 45 – 61%)<br>`+per.map(([s,a,m])=>s.t.replace(/^\d+\. /,"")+": "+String(a).replace(".",",")+"/"+String(m).replace(".",",")).join(" · ")+(weak.length?"<br>Do poćwiczenia: <b>"+weak.map(([s])=>s.t.replace(/^\d+\. /,"")).join(", ")+"</b> – zakładka „✏️ Ćwicz sekcję”.":"<br>Wszystkie sekcje powyżej 70% – jesteś gotów na poprawkę!")}));
@@ -14697,7 +14697,7 @@ function quizBox(items){
       const ex=it.ex||explainIT(it.a[0]); fb.innerHTML=(r===2?"✓":(r===1?"½ – brak akcentu lub apostrofu: ":"✗ ")+(r===2?"":"<b>"+esc(it.a[0])+"</b>")+(r<2&&it.why&&it.why!==it.a[0]?" <span class=\"muted\">("+esc(it.why)+")</span>":""))+(ex.length?"<details class=\"k1-ex\" style=\"margin-top:3px\"><summary class=\"muted\" style=\"cursor:pointer\">📖 słowo po słowie</summary><ul style=\"margin:4px 0 0;padding-left:18px\">"+ex.map(x=>"<li>"+x+"</li>").join("")+"</ul></details>":""); });
     return [g,rows.length]; }};
 }
-function enterNav(wrap,btn){ wrap.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.matches(".k1-in")){ e.preventDefault(); const ins=$$(".k1-in",wrap).filter(x=>!x.disabled); const i=ins.indexOf(e.target); if(i>=0&&i<ins.length-1) ins[i+1].focus(); else btn.click(); } }); }
+function enterNav(wrap,btn){ wrap.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.matches(".k1-in")){ e.preventDefault(); if(e.repeat) return; const ins=$$(".k1-in",wrap).filter(x=>!x.disabled); const i=ins.indexOf(e.target); if(i>=0&&i<ins.length-1) ins[i+1].focus(); else btn.click(); } }); }
 const pct=(g,m)=>Math.round(g/m*100);
 const fmtp=x=>String(x).replace(".",",");
 
@@ -14743,7 +14743,7 @@ function drillView(el){
   const chips=h("div",{class:"chips sm",style:"margin-bottom:10px"},SEC.map(s=>h("button",{class:"chip"+(s.k===k?" on":""),onclick:()=>{ Store.set("k1:sec",s.k); el.innerHTML=""; drillView(el); }},s.t)));
   const sec=SEC.find(s=>s.k===k)||SEC[4]; const wrap=h("div"); el.append(chips,wrap);
   const round=()=>{ wrap.innerHTML=""; const qb=quizBox(pick(sec.gen(),8)); const res=h("div"); const btn=h("button",{class:"btn pri",style:"margin-top:12px"},"Sprawdź");
-    btn.onclick=()=>{ if(btn.dataset.done) return round(); const [g,m]=qb.grade(); btn.dataset.done=1; btn.textContent="Nowa porcja →"; setTimeout(()=>btn.focus(),0);
+    btn.onclick=()=>{ if(btn.dataset.done){ if(Date.now()-btn.dataset.done<900) return; return round(); } const [g,m]=qb.grade(); btn.dataset.done=Date.now(); btn.textContent="Nowa porcja →"; setTimeout(()=>btn.focus({preventScroll:true}),400);
       res.innerHTML=""; res.append(h("div",{class:"feedback "+(g/m>=.8?"ok":"bad"),html:"Wynik: <b>"+fmtp(g)+" / "+m+"</b> ("+pct(g,m)+"%)"+(g/m<.8?" – przejrzyj poprawki pod zadaniami i weź nową porcję.":" – świetnie!")})); };
     wrap.append(h("div",{class:"card"},h("b",{},sec.t),h("div",{class:"small muted"},sec.it),qb.box),btn,res); enterNav(wrap,btn); setTimeout(()=>{ const f=$(".k1-in",wrap); if(f) f.focus(); },30); };
   round();
@@ -14756,8 +14756,8 @@ function testView(el){
   el.append(h("p",{class:"small muted",style:"margin:0 0 10px"},"Losowy zestaw ze wszystkich 9 punktów zakresu, "+MAX+" punktów. Brak akcentu lub apostrofu to pół punktu. Każde podejście losuje inne przykłady."+(H.length?" Twoje wyniki: "+H.slice(-6).map(x=>x.d.split("-").reverse().slice(0,2).join(".")+" "+x.p+"%").join(" · "):"")),
     ...parts.map(({s,qb})=>h("div",{class:"card",style:"margin-bottom:10px"},h("div",{style:"display:flex;justify-content:space-between;gap:8px"},h("b",{},s.t),h("span",{class:"small muted mono"},"/"+qb.max)),h("div",{class:"small muted"},s.it),qb.box)),btn,res);
   enterNav(el,btn);
-  btn.onclick=()=>{ if(btn.dataset.done){ el.innerHTML=""; testView(el); scrollTo({top:0}); return; }
-    let g=0; const per=parts.map(({s,qb})=>{ const [a,m]=qb.grade(); g+=a; return [s,a,m]; }); btn.dataset.done=1; btn.textContent="↻ Nowe próbne kolokwium";
+  btn.onclick=()=>{ if(btn.dataset.done){ if(Date.now()-btn.dataset.done<900) return; el.innerHTML=""; testView(el); scrollTo({top:0}); return; }
+    let g=0; const per=parts.map(({s,qb})=>{ const [a,m]=qb.grade(); g+=a; return [s,a,m]; }); btn.dataset.done=Date.now(); btn.textContent="↻ Nowe próbne kolokwium";
     const p=pct(g,MAX); H.push({d:new Date().toISOString().slice(0,10),p}); Store.set("k1:hist",H.slice(-30));
     const weak=per.filter(([s,a,m])=>a/m<.7);
     res.innerHTML=""; res.append(h("div",{class:"feedback "+(p>=70?"ok":"bad"),html:"<b>"+fmtp(g)+" / "+MAX+" – "+p+"%</b><br>"+per.map(([s,a,m])=>s.t+": "+fmtp(a)+"/"+m).join(" · ")+(weak.length?"<br>Do powtórki: <b>"+weak.map(([s])=>s.t).join(", ")+"</b> – w zakładce „Ćwiczenia” wybierz ten punkt.":"")}));
@@ -14771,8 +14771,8 @@ function realView(el){
     ...parts.map(({s,qb})=>h("div",{class:"card",style:"margin-bottom:10px"},h("div",{style:"display:flex;justify-content:space-between;gap:8px"},h("b",{},s.t),h("span",{class:"small muted mono"},"/"+qb.max)),h("div",{class:"small muted"},s.it),qb.box)),btn,res);
   el.querySelectorAll(".small").forEach(x=>{ if(!x.children.length&&/<(span|b)[ >]/.test(x.textContent)) x.innerHTML=x.textContent; });
   enterNav(el,btn);
-  btn.onclick=()=>{ if(btn.dataset.done){ el.innerHTML=""; realView(el); scrollTo({top:0}); return; }
-    let g=0; const per=parts.map(({s,qb})=>{ const [a,m]=qb.grade(); g+=a; return [s,a,m]; }); btn.dataset.done=1; btn.textContent="↻ Nowy zestaw";
+  btn.onclick=()=>{ if(btn.dataset.done){ if(Date.now()-btn.dataset.done<900) return; el.innerHTML=""; realView(el); scrollTo({top:0}); return; }
+    let g=0; const per=parts.map(({s,qb})=>{ const [a,m]=qb.grade(); g+=a; return [s,a,m]; }); btn.dataset.done=Date.now(); btn.textContent="↻ Nowy zestaw";
     const p=pct(g,MAX); const weak=per.filter(([s,a,m])=>a/m<.7);
     res.innerHTML=""; res.append(h("div",{class:"feedback "+(p>=70?"ok":"bad"),html:"<b>"+fmtp(g)+" / "+MAX+" – "+p+"%</b><br>"+per.map(([s,a,m])=>s.t+": "+fmtp(a)+"/"+m).join(" · ")+(weak.length?"<br>Do powtórki: <b>"+weak.map(([s])=>s.t).join(", ")+"</b>":"")}));
     res.scrollIntoView({behavior:"smooth",block:"center"}); };
