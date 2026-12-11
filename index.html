@@ -7906,7 +7906,7 @@ function conjView(el){
       const check=()=>{ if(done||!x.value.trim()) return; done=true; x.disabled=true;
         const clean=v=>norm(v).replace(/^-+/,""); const ok=clean(x.value)===clean(ans); Leitner.log(ok);
         if(ok){ streak++; if(streak>best){ best=streak; Store.set(bk(),best); } } else streak=0;
-        fb.append(h("div",{class:"lrn-fb "+(ok?"ok":"bad")},h("b",{},ok?"Dobrze! Seria: "+streak+(gr===1?" (literówka – poprawnie: "+ans+")":""):"Poprawnie: "+ans),h("div",{class:"small"},"Wszystkie końcówki "+GL[g]+": "+END_RULE[g].map((e,k)=>PL[k]+" "+e).join(", "))));
+        fb.append(h("div",{class:"lrn-fb "+(ok?"ok":"bad")},h("b",{},ok?"Dobrze! Seria: "+streak:"Poprawnie: "+ans),h("div",{class:"small"},"Wszystkie końcówki "+GL[g]+": "+END_RULE[g].map((e,k)=>PL[k]+" "+e).join(", "))));
         const nb=h("button",{class:"btn pri"},"Dalej →"); nb.onclick=next; fb.append(h("div",{class:"row"},nb)); setTimeout(()=>nb.focus(),30); };
       x.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); check(); } });
       out.append(h("details",{class:"card small",open:true},h("summary",{},"⚙️ Grupy i osoby"),h("div",{class:"stack",style:"gap:6px;margin-top:8px"},
