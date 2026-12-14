@@ -909,6 +909,9 @@ mark.ai-miss{background:color-mix(in srgb,var(--terra) 26%,transparent)}
 .msg.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:aidot 1s infinite ease-in-out}
 .msg.typing i:nth-child(2){animation-delay:.15s}.msg.typing i:nth-child(3){animation-delay:.3s}
 @keyframes aidot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+mark.find-flash{background:color-mix(in srgb,var(--gold) 55%,transparent);color:inherit;border-radius:4px;padding:0 2px;box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 35%,transparent);transition:background 1s,box-shadow 1s;animation:ffp .6s ease 3}
+mark.find-flash.out{background:transparent;box-shadow:none}
+@keyframes ffp{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--gold) 45%,transparent)}}
 .search-res .sr.sr-ai{background:var(--terra-soft);font-weight:700;margin-bottom:4px}
 .ai-home{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--terra);border-radius:14px;padding:12px 14px;margin:14px 0 0}
 @media (max-width:640px){
@@ -4880,11 +4883,37 @@ function subjectView(el,sid){
 let SEARCH_IDX=null;
 function buildIndex(){
   const idx=[];
-  for(const s of SUBJECTS) (window.allNotes?allNotes(s.id):notesOf(s.id)).forEach((n,i)=>idx.push({k:"Notatki",t:n.t,sub:s.name,txt:norm(n.t+" "+stripHtml(n.html)),go:()=>{go(s.id,"notatki");setTimeout(()=>{const b=$("main"); const tabBody=b&&b.querySelector(".tabs+div"); if(tabBody&&tabBody._open) tabBody._open(i);},80);}}));
+  for(const s of SUBJECTS) (window.allNotes?allNotes(s.id):notesOf(s.id)).forEach((n,i)=>idx.push({k:"Notatki",t:n.t,sub:s.name,txt:norm(n.t+" "+stripHtml(n.html)),go:q=>{go(s.id,"notatki");setTimeout(()=>{const b=$("main"); const tabBody=b&&b.querySelector(".tabs+div"); if(tabBody&&tabBody._open){ tabBody._open(i); if(q) setTimeout(()=>flashFind(tabBody.querySelector(".c-main .note")||tabBody.querySelector(".note"),q),120); }},80);}}));
   for(const s of SUBJECTS) ((window.AUG_MATERIALS||{})[s.id]||[]).forEach(m=>idx.push({k:"Materiały",t:m.t,sub:s.name+" · "+m.cycle,txt:norm(m.t+" "+stripHtml(m.html)+" "+m.slides.map(x=>x[2]).join(" ")),go:()=>{Store.set("go:target",{sid:s.id,tab:"materialy",item:"mat:"+s.id+":"+m.id}); go(s.id,"materialy");}}));
   for(const g of (window.AUG_GLOSS||[])) for(const [t,d] of g.items) idx.push({k:"Pojęcia",t,sub:d.slice(0,90)+"…",txt:norm(t),txt2:norm(d),go:()=>{go("slownik","lista");setTimeout(()=>{const i=$("#gl-q-slownik"); if(i){i.value=t.split(" (")[0]; i.dispatchEvent(new Event("input"));}},80);}});
   if(window.searchExtra) idx.push(...window.searchExtra());
   return idx;
+}
+/* podświetlenie szukanego słowa w otwartej notatce */
+function flashFind(root,q){
+  if(!root||!q) return;
+  const f=c=>{ const x=c.toLowerCase().normalize("NFD")[0]; return x==="ł"?"l":x; };
+  const fq=[...q.replace(/\s+/g," ").trim()].map(f).join(""); if(!fq) return;
+  const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); const nodes=[]; let all="", n;
+  while((n=tw.nextNode())){ nodes.push([n,all.length]); all+=[...n.nodeValue].map(c=>/\s/.test(c)?" ":f(c)).join(""); }
+  const squash=all.replace(/ +/g," ");
+  let at=all.indexOf(fq);
+  if(at<0){ // wyszukiwanie tolerujące różne spacje
+    const re=new RegExp(fq.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/ /g," +")); const m=re.exec(all); if(!m) return; at=m.index; var len=m[0].length; }
+  else var len=fq.length;
+  let end=at+len; const marks=[];
+  while(at>0&&/[\p{L}\p{N}]/u.test(all[at-1])) at--;
+  while(end<all.length&&/[\p{L}\p{N}]/u.test(all[end])) end++;
+  for(const [node,off] of nodes){
+    const L=node.nodeValue.length; if(off+L<=at||off>=end) continue;
+    const a=Math.max(0,at-off), b=Math.min(L,end-off);
+    let mid=node; if(a>0) mid=node.splitText(a); if(b-a<mid.nodeValue.length) mid.splitText(b-a);
+    const mk=document.createElement("mark"); mk.className="find-flash"; mid.parentNode.insertBefore(mk,mid); mk.append(mid); marks.push(mk);
+  }
+  if(!marks.length) return;
+  marks[0].scrollIntoView({behavior:"smooth",block:"center"});
+  setTimeout(()=>marks.forEach(m=>m.classList.add("out")),2600);
+  setTimeout(()=>marks.forEach(m=>{ if(m.parentNode){ m.replaceWith(...m.childNodes); } }),3600);
 }
 function setupSearch(){
   const inp=$("#q"), res=$("#qres");
@@ -4896,7 +4925,7 @@ function setupSearch(){
     const groups={}; hits.forEach(x=>(groups[x.k]=groups[x.k]||[]).push(x));
     if(window.AI_SEARCH) try{ AI_SEARCH(res,inp.value.trim(),()=>{ res.classList.add("hide"); inp.value=""; }); }catch(e){}
     if(!hits.length) res.append(h("div",{class:"sr-h"},"Brak wyników"));
-    for(const [k,arr] of Object.entries(groups)){ res.append(h("div",{class:"sr-h"},k)); arr.slice(0,12).forEach(x=>res.append(h("button",{class:"sr",onclick:()=>{res.classList.add("hide"); inp.value=""; x.go();}},x.t,h("small",{},x.sub)))); }
+    for(const [k,arr] of Object.entries(groups)){ res.append(h("div",{class:"sr-h"},k)); arr.slice(0,12).forEach(x=>res.append(h("button",{class:"sr",onclick:()=>{const qv=inp.value.trim(); res.classList.add("hide"); inp.value=""; x.go(qv);}},x.t,h("small",{},x.sub)))); }
     res.classList.remove("hide");
   });
   document.addEventListener("click",e=>{ if(!e.target.closest(".search")) res.classList.add("hide"); });
