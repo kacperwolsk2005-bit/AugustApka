@@ -9442,7 +9442,7 @@ const catOf=b=>CATS[b.c]||CATS.inne;
 const colorOf=b=>b.c==="nauka"&&b.sj&&SUBJ[b.sj]?SUBJ[b.sj].c:catOf(b).c;
 /* realizacja liczona uczciwie: tylko Twoje bloki (bez planu domu i zajęć), ważona czasem; blok, którego czas już minął, a nie jest oznaczony, liczy się jako niezrobiony; przyszłość się nie liczy */
 const nowMin=()=>{ const d=new Date(); return d.getHours()*60+d.getMinutes(); };
-const mineB=b=>!b.dom&&!b.zaj&&!b.duty&&!b.obl&&!(b.stud&&b.st==="plan")&&!gone(b);
+const mineB=b=>!b.dom&&!b.zaj&&!b.duty&&!b.obl&&!(b.stud&&b.st==="plan")&&!gone(b)&&!["zajecia","posilek"].includes(b.c);
 const evalDay=iso=>{ const t=today(), nm=nowMin(); const bs=day(iso).b.filter(mineB);
   const due=bs.filter(b=>b.st!=="plan"||iso<t||(iso===t&&toMin(b.e)<=nm));
   const sum=(arr,f)=>arr.reduce((a,b)=>a+f(b),0);
@@ -9676,8 +9676,8 @@ function moveLater(iso,id,opt){
 }
 
 /* ---------- rachunek dnia (wieczorne podsumowanie) ---------- */
-/* w rachunku tylko to, co zależy od mojego starania: bez stałych punktów domu, zajęć, posiłków i pobudki */
-const effortBlock=b=>isMine(b)&&!["zajecia","posilek"].includes(b.c)&&!/^\s*pobudka/i.test(b.t||"");
+/* w rachunku tylko to, co zależy od mojego starania: bez stałych punktów domu, zajęć i posiłków (pobudka się liczy) */
+const effortBlock=b=>isMine(b)&&!["zajecia","posilek"].includes(b.c);
 function reviewDay(iso,after){
   const D=day(iso); const r={done:false,win:"",better:"",grat:"",mood:0,energy:0,...(D.r||{})};
   const list=h("div",{class:"stack",style:"gap:10px"});
@@ -9743,7 +9743,7 @@ function weekSummary(days,ev,ctx,redraw){ const t=today(); const S=(f)=>ev.reduc
     WK.focus?h("div",{class:"small"},"🎯 ",h("b",{},"Skupiam się: "),WK.focus):null,
     h("div",{class:"cal-ws-top"},ring(pct,64),h("div",{class:"stack",style:"gap:2px;min-width:0"},
       h("b",{},pct==null?(planMin?"Na razie nic do rozliczenia":"Brak Twoich bloków w tym tygodniu"):"Zrobione "+pct+"% tego, co miało być zrobione do teraz"),
-      h("span",{class:"small muted"},dueMin?durTxt(doneMin)+" z "+durTxt(dueMin)+" · liczę tylko Twoje bloki, bez modlitw, posiłków i zajęć":"Liczę tylko Twoje bloki – bez modlitw, posiłków i zajęć."))),
+      h("span",{class:"small muted"},dueMin?durTxt(doneMin)+" z "+durTxt(dueMin)+" · liczę tylko to, co zależy od Ciebie – bez stałych punktów, posiłków i zajęć":"Liczę tylko to, co zależy od Ciebie – bez stałych punktów, posiłków i zajęć."))),
     h("div",{class:"cal-ws-row"},stat("📚",durTxt(learn),"nauki zrobione"),moveStat(days,redraw),leftMin?stat("⏳",durTxt(leftMin),"przed Tobą"):null,past.length?stat("🌙",rev+"/"+past.length,"rachunek dnia"):null),
     drop?h("div",{class:"small muted"},"⤳ Wypadło "+durTxt(drop)+" (rzeczy ważniejsze, nie z Twojej winy) – nie obniża wyniku."):null,
     unm?h("button",{class:"cal-ws-warn",onclick:()=>firstUnm&&ctx.goDay(firstUnm)},"⚠ Bez oceny: "+unm+" "+(unm===1?"blok":unm%10>=2&&unm%10<=4&&(unm%100<10||unm%100>=20)?"bloki":"bloków")+" (liczą się jako niezrobione) – kliknij, żeby oznaczyć"):null); }
