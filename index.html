@@ -9676,11 +9676,15 @@ function moveLater(iso,id,opt){
 }
 
 /* ---------- rachunek dnia (wieczorne podsumowanie) ---------- */
+/* w rachunku tylko to, co zależy od mojego starania: bez stałych punktów domu, zajęć, posiłków i pobudki */
+const effortBlock=b=>isMine(b)&&!["zajecia","posilek"].includes(b.c)&&!/^\s*pobudka/i.test(b.t||"");
 function reviewDay(iso,after){
   const D=day(iso); const r={done:false,win:"",better:"",grat:"",mood:0,energy:0,...(D.r||{})};
   const list=h("div",{class:"stack",style:"gap:10px"});
+  let showAll=false;
   const draw=()=>{ list.innerHTML=""; const d=day(iso);
-    d.b.forEach(b=>{ const row=h("div",{class:"rv-row stack",style:"gap:6px;--bc:"+colorOf(b)},
+    const vis=d.b.filter(b=>showAll||effortBlock(b)), hid=d.b.length-d.b.filter(effortBlock).length;
+    vis.forEach(b=>{ const row=h("div",{class:"rv-row stack",style:"gap:6px;--bc:"+colorOf(b)},
         h("div",{class:"row",style:"justify-content:space-between;flex-wrap:nowrap;gap:8px"},h("div",{},h("span",{class:"mono small muted"},b.s+"–"+b.e+" "),h("b",{},b.t)),
           b.st==="move"?h("span",{class:"small muted"},"→ przesunięte"+(b.mvTo?" na "+shortDate(b.mvTo):"")):h("div",{class:"cal-q"},["done","part","miss",...(isMine(b)?["drop","move"]:[])].map(k=>h("button",{class:"st-"+k+(b.st===k?" on":""),title:k==="move"?"Przesuń na najbliższe wolne okno":k==="drop"?"Wypadło – coś ważniejszego, nie z mojej winy":ST[k].n,"aria-label":ST[k].n,onclick:()=>{ if(k==="drop"){ const dd=day(iso); const y=dd.b.find(z=>z.id===b.id); y.st=y.st==="drop"?"plan":"drop"; if(y.st!=="drop") delete y.inst; y.why=[]; y.wn=""; setDay(iso,dd); draw(); return; } if(k==="move"){ const r=moveLater(iso,b.id); toast(r?"Przesunięto na "+shortDate(r[0])+" "+r[1]:"Brak wolnego okna w najbliższym tygodniu"); draw(); return; } const dd=day(iso); const x=dd.b.find(y=>y.id===b.id); x.st=k; if(k==="done"){ x.why=[]; x.wn=""; } if(k!=="part") delete x.am; setDay(iso,dd); draw(); }},ST[k].i)))));
       if(b.st==="part"){ const L=blockMin(b); const opts=[10,15,20,30,45,60,75,90,120].filter(m=>m<L);
@@ -9697,6 +9701,8 @@ function reviewDay(iso,after){
         row.append(h("div",{class:"small muted"},"Co przeszkodziło?"),chips,wn); }
       list.append(row); });
     if(!d.b.length) list.append(h("p",{class:"small muted"},"Na ten dzień nie było planu – możesz i tak zapisać refleksję."));
+    else if(!vis.length) list.append(h("p",{class:"small muted"},"Dziś nie było punktów zależnych od Twojego starania – same stałe punkty dnia."));
+    if(hid>0) list.append(h("button",{class:"btn sm ghost",style:"align-self:flex-start",onclick:()=>{ showAll=!showAll; draw(); }},showAll?"Ukryj stałe punkty ("+hid+")":"Pokaż też stałe punkty ("+hid+")"));
   };
   draw();
   const ta=(ph,v)=>{ const t=h("textarea",{class:"input",rows:"2",placeholder:ph}); t.value=v||""; return t; };
@@ -9709,7 +9715,7 @@ function reviewDay(iso,after){
   const win=ta("Co dziś mi się udało? Moje małe zwycięstwo…",r.win), better=ta("Co jutro zrobię inaczej / lepiej?",r.better), grat=ta("Za co dziś dziękuję? (opcjonalnie)",r.grat);
   const scale=(lab,key,icons)=>{ const s=h("div",{class:"cal-scale"},icons.map((ic,i)=>h("button",{type:"button",class:r[key]===i+1?"on":"","data-v":i+1,title:lab+" "+(i+1)},ic))); s.onclick=e=>{ const x=e.target.closest("button"); if(!x) return; r[key]=+x.dataset.v; $$("button",s).forEach(b=>b.classList.toggle("on",b===x)); }; return h("div",{class:"row",style:"gap:8px"},h("span",{class:"small",style:"min-width:70px"},lab),s); };
   const body=h("div",{class:"stack",style:"gap:12px"},
-    h("p",{class:"small muted",style:"margin:0"},"Spokojnie przejrzyj dzień: przy każdym bloku zaznacz ✓ zrobione, ≈ częściowo (i ile minut), ✗ nie zrobione, ⤳ wypadło (coś ważniejszego, nie z Twojej winy) albo → przesuń na najbliższe wolne okno – i krótko, dlaczego. Bez oceniania siebie: to dane, z których wyciągniesz wnioski."),
+    h("p",{class:"small muted",style:"margin:0"},"Spokojnie przejrzyj to, co zależało od Ciebie (stałe punkty dnia, zajęcia i posiłki są ukryte): przy każdym bloku zaznacz ✓ zrobione, ≈ częściowo (i ile minut), ✗ nie zrobione, ⤳ wypadło (coś ważniejszego, nie z Twojej winy) albo → przesuń na najbliższe wolne okno – i krótko, dlaczego. Bez oceniania siebie: to dane, z których wyciągniesz wnioski."),
     list,diary,h("div",{class:"stack",style:"gap:8px"},win,better,grat,scale("Nastrój","mood",["😞","😕","😐","🙂","😄"]),scale("Energia","energy",["🪫","▁","▃","▅","🔋"])));
   const save=h("button",{class:"btn pri"},"Zapisz rachunek dnia");
   body.append(save);
@@ -9847,7 +9853,7 @@ function analyze(fromIso,toIso){
   const A={days,past,blocks:0,ev:0,pts:0,planMin:0,doneMin:0,unmarked:0,cat:{},sj:{},why:{},wd:[...Array(7)].map(()=>({ev:0,pts:0})),tod:{rano:{ev:0,pts:0},poludnie:{ev:0,pts:0},wieczor:{ev:0,pts:0}},
     reviewed:0,mood:[],energy:[],wins:[],lessons:[],grat:[],goals:{n:0,done:0,part:0,miss:0,list:[]},pomo:0,overDays:0};
   days.forEach(d=>{ const D=day(d); const isPast=d<=t;
-    D.b.forEach(b=>{ if(b.dom&&b.st==="plan") return; if(b.st==="drop"){ A.dropped=(A.dropped||0)+1; return; } if(b.st==="move"){ A.moved=(A.moved||0)+1; if(b.sj){ A.mvSj=A.mvSj||{}; A.mvSj[b.sj]=(A.mvSj[b.sj]||0)+1; } return; } A.blocks++; const m=blockMin(b); A.planMin+=m;
+    D.b.forEach(b=>{ if(!effortBlock(b)&&b.st==="plan") return; if(b.st==="drop"){ A.dropped=(A.dropped||0)+1; return; } if(b.st==="move"){ A.moved=(A.moved||0)+1; if(b.sj){ A.mvSj=A.mvSj||{}; A.mvSj[b.sj]=(A.mvSj[b.sj]||0)+1; } return; } A.blocks++; const m=blockMin(b); A.planMin+=m;
       const ck=b.c||"inne"; A.cat[ck]=A.cat[ck]||{plan:0,done:0,ev:0,pts:0}; A.cat[ck].plan+=m;
       if(b.c==="nauka"&&b.sj){ A.sj[b.sj]=A.sj[b.sj]||{plan:0,done:0}; A.sj[b.sj].plan+=m; }
       if(b.st!=="plan"){ const sc=score(b); A.ev++; A.pts+=sc; A.doneMin+=m*sc; A.cat[ck].done+=m*sc; A.cat[ck].ev++; A.cat[ck].pts+=sc; if(b.c==="nauka"&&b.sj) A.sj[b.sj].done+=m*sc;
