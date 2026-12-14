@@ -5694,7 +5694,7 @@ function noteFrags(n){
   }
   const rest=out.filter(f=>txt(f.els).length>0||f.title).map(f=>({title:f.title,part:f.part||null,html:f.els.map(e=>e.outerHTML).join("")}));
   if(mineF.length&&rest.length) rest[0].part=rest[0].part||"Notatka";
-  return mineF.concat(mineF.length?rest.filter(f=>f.html.replace(/<[^>]+>/g,"").trim().length>40):rest);
+  return mineF.concat(mineF.length?rest.filter(f=>!/^„/.test(f.title)&&f.html.replace(/<[^>]+>/g,"").trim().length>40):rest);
 }
 notesView=function(el,sid){
   if(window.LECREC&&LECREC.take(sid)){ LECREC.view(el,sid); return; }
