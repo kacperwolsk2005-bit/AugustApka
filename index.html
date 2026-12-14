@@ -1082,6 +1082,10 @@ html.solo .top-in{justify-content:space-between}
 .fr-head .c-lbl{margin-bottom:0}
 .fr-act{margin-top:14px}
 .fr-closed{display:flex;flex-direction:column;gap:4px}
+.fr-help{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:var(--sunk)}
+.fr-help .chips{margin:0}
+.fr-hp{font-family:var(--f-read);font-size:15px;line-height:1.55}
+.fr-hp .kw{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line);margin:2px 0}
 .fr-my{white-space:pre-wrap;background:var(--sunk);border-radius:12px;padding:12px 14px;font-family:var(--f-read);font-size:15.5px;line-height:1.55}
 .fr-list{display:flex;flex-direction:column;gap:6px}
 .fr-li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
@@ -5654,7 +5658,20 @@ function prompts(n){
 }
 /* podział notatki na fragmenty do nauki „po fragmentach” (wg nagłówków h4, potem h5, inaczej porcjami tekstu) */
 function noteFrags(n){
-  const d=document.createElement("div"); d.innerHTML=n.html; const kids=[...d.children];
+  const d=document.createElement("div"); d.innerHTML=n.html;
+  const mineF=[];
+  [...d.querySelectorAll(".card.mine")].forEach(c=>{
+    const q=c.querySelector(".mine-q"); if(!q){ c.remove(); return; }
+    const ps=[...c.children]; let sk="",kw="",ans=[],on=false;
+    ps.forEach(p=>{ if(p===q) return; const t=p.textContent.trim();
+      if(/^🦴\s*Szkielet/.test(t)) sk=p.innerHTML.replace(/^\s*<b>[^<]*<\/b>\s*/,"");
+      else if(/^🔑\s*Na pamięć/.test(t)) kw=p.innerHTML.replace(/^\s*<b>[^<]*<\/b>\s*/,"");
+      else if(/^✍️\s*Moja odpowiedź/.test(t)) on=true;
+      else if(on||!/^(🦴|🔑)/.test(t)) ans.push(p.outerHTML); });
+    mineF.push({title:q.textContent.trim().replace(/^\d{1,2}[.)]\s+/,""),part:"Moje odpowiedzi",html:ans.join(""),sk,kw});
+    c.remove();
+  });
+  const kids=[...d.children];
   const clean=x=>{ const c=x.cloneNode(true); c.querySelectorAll(".tag-exam,.small").forEach(e=>e.remove()); return c.textContent.trim().replace(/^(\d{1,2}|[A-Z]|[IVX]{1,4})[.)]\s+/,""); };
   const isIntro=k=>/(^|\s)(eyebrow|meta|topic)(\s|$)/.test(k.className||"")||(k.tagName==="P"&&/muted/.test(k.className||""));
   const txt=els=>els.map(e=>e.textContent).join(" ").replace(/\s+/g," ").trim();
@@ -5675,7 +5692,9 @@ function noteFrags(n){
     kids.forEach(k=>{ if(isIntro(k)) return; if(/^H[3-6]$/.test(k.tagName)&&cur.length&&txt(cur).length>250) flush(); cur.push(k); if(txt(cur).length>700) flush(); });
     flush();
   }
-  return out.filter(f=>txt(f.els).length>0||f.title).map(f=>({title:f.title,part:f.part||null,html:f.els.map(e=>e.outerHTML).join("")}));
+  const rest=out.filter(f=>txt(f.els).length>0||f.title).map(f=>({title:f.title,part:f.part||null,html:f.els.map(e=>e.outerHTML).join("")}));
+  if(mineF.length&&rest.length) rest[0].part=rest[0].part||"Notatka";
+  return mineF.concat(mineF.length?rest.filter(f=>f.html.replace(/<[^>]+>/g,"").trim().length>40):rest);
 }
 notesView=function(el,sid){
   if(window.LECREC&&LECREC.take(sid)){ LECREC.view(el,sid); return; }
@@ -5815,15 +5834,23 @@ notesView=function(el,sid){
         const f=F[st.i];
         const head=h("div",{class:"fr-head"},f.part?h("div",{class:"c-lbl"},f.part):null,h("h3",{class:"fr-t"},f.title));
         const frag=()=>h("div",{class:"note fr-note",html:f.html});
+        const HS=Store.get("frhelp",{sk:true,kw:true});
+        const helpBox=()=>{ if(!f.sk&&!f.kw) return null;
+          const wrap=h("div",{class:"fr-help"});
+          const tg=(k,l)=>h("button",{class:"chip"+(HS[k]?" on":""),onclick:()=>{ HS[k]=!HS[k]; Store.set("frhelp",HS); const nb=helpBox(); wrap.replaceWith(nb); }},(HS[k]?"👁 ":"🙈 ")+l);
+          wrap.append(h("div",{class:"chips"},f.sk?tg("sk","Szkielet"):null,f.kw?tg("kw","Słowa kluczowe"):null));
+          if(f.sk&&HS.sk) wrap.append(h("div",{class:"fr-hp"},h("b",{},"🦴 Szkielet: "),h("span",{html:f.sk})));
+          if(f.kw&&HS.kw) wrap.append(h("div",{class:"fr-hp"},h("b",{},"🔑 Na pamięć: "),h("span",{html:f.kw})));
+          return wrap; };
         if(st.ph==="read"){
           put(st.i===0&&!st.r.length?h("div",{class:"tip small"},"1) Przeczytaj fragment uważnie. 2) Zamknij go i wyjaśnij własnymi słowami – na głos albo pisząc. 3) Odsłoń i porównaj. Po wszystkich fragmentach połączysz całość."):null,
-            head,frag(),h("div",{class:"row fr-act"},h("button",{class:"btn pri",onclick:()=>{ st.ph="explain"; render(); }},"🙈 Zamknij i wyjaśnij"),
+            head,helpBox(),frag(),h("div",{class:"row fr-act"},h("button",{class:"btn pri",onclick:()=>{ st.ph="explain"; render(); }},"🙈 Zamknij i wyjaśnij"),
               st.i>0?h("button",{class:"btn ghost",onclick:()=>{ st.i--; st.ph="read"; render(); }},"← Poprzedni"):null));
         }
         if(st.ph==="explain"){
           const ta=h("textarea",{class:"input",rows:"7",placeholder:"Wyjaśnij ten fragment własnymi słowami, jakbyś tłumaczył go komuś młodszemu: o co chodzi, dlaczego tak jest, jak łączy się z resztą, własny przykład.\n\nMożesz też mówić na głos – pisanie nie jest obowiązkowe."});
           ta.value=ex[st.i]||""; ta.addEventListener("input",()=>{ ex[st.i]=ta.value; Store.set("fx:"+key,ex); });
-          put(h("div",{class:"rule fr-closed"},h("b",{},"🙈 Fragment zamknięty."),h("div",{},"Wyjaśnij: ",h("b",{},f.title))),ta,
+          put(h("div",{class:"rule fr-closed"},h("b",{},"🙈 Fragment zamknięty."),h("div",{},"Wyjaśnij: ",h("b",{},f.title))),helpBox(),ta,
             h("div",{class:"row fr-act"},h("button",{class:"btn pri",onclick:()=>{ st.ph="cmp"; render(); }},"👁 Odsłoń i porównaj"),
               h("button",{class:"btn ghost",onclick:()=>{ st.ph="read"; render(); }},"Utknąłem – zerknę jeszcze raz")));
           setTimeout(()=>{ try{ ta.focus({preventScroll:true}); }catch(e){} },30);
@@ -5831,7 +5858,7 @@ notesView=function(el,sid){
         if(st.ph==="cmp"){
           const mine=(ex[st.i]||"").trim();
           const rate=g=>{ st.r[st.i]=g; if(st.i<F.length-1){ st.i++; st.ph="read"; } else st.ph="end"; render(); };
-          put(head,h("div",{class:"grid2 fr-cmp"},
+          put(head,helpBox(),h("div",{class:"grid2 fr-cmp"},
               h("div",{},h("div",{class:"c-lbl"},"Twoje wyjaśnienie"),mine?h("div",{class:"fr-my"},mine):h("div",{class:"fr-my muted"},"Wyjaśniałeś na głos – porównaj z notatką obok.")),
               h("div",{},h("div",{class:"c-lbl"},"Notatka"),frag())),
             h("div",{class:"c-lbl",style:"margin-top:16px"},"Jak poszło z tym fragmentem?"),
