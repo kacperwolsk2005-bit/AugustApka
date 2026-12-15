@@ -4615,6 +4615,7 @@ const SEED_EVENTS=[
  {id:"s16",subj:"",type:"Praca pisemna",title:"Wprowadzenie w chrześcijaństwo (Ratzinger) – wypowiedź pisemna: 2 str., TNR 12, interlinia 1,5, wydruk",date:"2026-11-30"},
  {id:"s17",subj:"",type:"Zaliczenie ustne",title:"Wprowadzenie w chrześcijaństwo (Ratzinger) – zaliczenie, od 14:30",date:"2026-12-07"},
  {id:"s18",subj:"logika",type:"Zadanie domowe",title:"Przeczytać na stronie przykłady błędów semantycznych (z zajęć 25.11)",date:"2026-12-02"},
+ {id:"s27",subj:"logika",type:"Kolokwium",title:"Kolokwium z logiki – sylogistyka: zdania kategoryczne, diagramy Venna, poprawność sylogizmów (20 min, od 50%)",date:"2026-12-16"},
  {id:"s19",subj:"teoria",type:"Przypomnienie",title:"Ćwiczenia z teorii poznania: Tomasz z Akwinu. Od teraz w poniedziałki co tydzień na zmianę: ćwiczenia (7.12, 21.12…) i wykład (14.12…)",date:"2026-12-07"},
  {id:"s20",subj:"teoria",type:"Zadanie domowe",title:"Tomasz z Akwinu, Kwestie o prawdzie, kw. 1 art. 1 „Czym jest prawda?” – przeczytać całość, odpowiedź zasadniczą (ok. 2 str.) przeanalizować dokładnie + dowiedzieć się, kim był K. Kieślowski i jakie filmy nakręcił",date:"2026-12-07"},
  {id:"s21",subj:"histfil",type:"Zadanie domowe",title:"Ćwiczenia: Państwo VIII – przygotować komentarz do przejścia z demokracji w tyranię (562a–564a); prowadzący zacznie od pytań",date:"2026-12-07"},
@@ -8997,6 +8998,324 @@ function sqView(el){
   show();
 }
 MODULES.logika.tabs.push({id:"zakresy",label:"Stosunki zakresowe (Euler)",render:relView},{id:"kwadrat",label:"Kwadrat logiczny",render:sqView});
+})();
+/* ===== LOGIKA – Kolokwium 16.12.2026: sylogistyka, diagramy Venna ===== */
+(function(){
+const ZD={a:"Każde {X} jest {Y}",e:"Żadne {X} nie jest {Y}",i:"Niektóre {X} są {Y}",o:"Niektóre {X} nie są {Y}"};
+const BIT={S:1,P:2,M:4};
+const PT={1:[78,86],2:[242,86],4:[160,232],3:[160,70],5:[110,162],6:[210,162],7:[160,128]};
+const CIRC={S:[115,105],P:[205,105],M:[160,182]};
+const FIG={1:[["M","P"],["S","M"]],2:[["P","M"],["S","M"]],3:[["M","P"],["M","S"]],4:[["P","M"],["M","S"]]};
+const MODES={1:{aaa:"Barbara",eae:"Celarent",aii:"Darii",eio:"Ferio",aai:"Barbari*",eao:"Celaront*"},
+ 2:{eae:"Cesare",aee:"Camestres",eio:"Festino",aoo:"Baroco",eao:"Cesaro*",aeo:"Camestrop*"},
+ 3:{iai:"Disamis",aii:"Datisi",oao:"Bocardo",eio:"Ferison",aai:"Darapti*",eao:"Felapton*"},
+ 4:{aee:"Camenes",iai:"Dimaris",eio:"Fresison",aai:"Bramantip*",eao:"Fesapo*",aeo:"Calemos*"}};
+const has=(t,r)=>!!(r&BIT[t]);
+const zd=(t,x,y)=>ZD[t].replace("{X}",x).replace("{Y}",y);
+
+/* analiza sylogizmu: fig 1–4, code np. "aaa" (przesłanka większa, mniejsza, wniosek) */
+function analyze(fig,code){
+  const [[a1,b1],[a2,b2]]=FIG[fig]; const prem=[{x:a1,t:code[0],y:b1},{x:a2,t:code[1],y:b2}]; const con={x:"S",t:code[2],y:"P"};
+  const shaded=new Set(), pluses=[];
+  prem.filter(p=>p.t==="a"||p.t==="e").forEach(p=>{ for(let r=1;r<8;r++){ const inX=has(p.x,r), inY=has(p.y,r); if(inX&&(p.t==="a"?!inY:inY)) shaded.add(r); } });
+  prem.filter(p=>p.t==="i"||p.t==="o").forEach(p=>{ const c=[]; for(let r=1;r<8;r++){ if(shaded.has(r))continue; const inX=has(p.x,r), inY=has(p.y,r); if(inX&&(p.t==="i"?inY:!inY)) c.push(r); } if(c.length) pluses.push(c); });
+  const target=r=>has("S",r)&&(con.t==="a"||con.t==="o"?!has("P",r):has("P",r));
+  let venn;
+  if(con.t==="a"||con.t==="e"){ venn=[1,2,3,4,5,6,7].filter(target).every(r=>shaded.has(r)); }
+  else venn=pluses.some(c=>c.every(target));
+  // reguły
+  const dist=(p,term)=> (p.x===term&&(p.t==="a"||p.t==="e"))||(p.y===term&&(p.t==="e"||p.t==="o"));
+  const neg=t=>t==="e"||t==="o", part=t=>t==="i"||t==="o";
+  const err=[];
+  if(!prem.some(p=>dist(p,"M"))) err.push("Termin średni M nie jest rozłożony w żadnej przesłance.");
+  if(dist(con,"P")&&!dist(prem[0],"P")) err.push("Termin większy P jest rozłożony we wniosku, a w przesłance większej nie jest (nieprawomocnie rozłożony termin większy).");
+  if(dist(con,"S")&&!dist(prem[1],"S")) err.push("Termin mniejszy S jest rozłożony we wniosku, a w przesłance mniejszej nie jest (nieprawomocnie rozłożony termin mniejszy).");
+  if(neg(code[0])&&neg(code[1])) err.push("Obie przesłanki są przeczące – z dwóch przeczących nic nie wynika.");
+  else if((neg(code[0])||neg(code[1]))&&!neg(code[2])) err.push("Jedna przesłanka jest przecząca, więc wniosek też musi być przeczący.");
+  if(neg(code[2])&&!neg(code[0])&&!neg(code[1])) err.push("Wniosek jest przeczący, choć obie przesłanki są twierdzące.");
+  if(part(code[0])&&part(code[1])) err.push("Obie przesłanki są szczegółowe – z dwóch szczegółowych nic nie wynika.");
+  else if((part(code[0])||part(code[1]))&&!part(code[2])) err.push("Jedna przesłanka jest szczegółowa, więc wniosek też musi być szczegółowy.");
+  let mode=(MODES[fig]||{})[code]||"";
+  const cond = !venn && !err.length;
+  return {prem,con,shaded,pluses,venn,err,mode:mode.replace("*",""),cond,verdict: venn?"niezawodny":cond?"warunkowo":"zawodny"};
+}
+
+let UID=0;
+function vennSVG(an,labels){
+  const id="kv"+(++UID); const L=labels||{S:"S",P:"P",M:"M"}; const R=75;
+  const circle=(t,extra)=>`<circle cx="${CIRC[t][0]}" cy="${CIRC[t][1]}" r="${R}" ${extra}/>`;
+  let defs=`<pattern id="${id}h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--terra)" fill-opacity=".10"/><line x1="0" y1="0" x2="0" y2="7" stroke="var(--terra)" stroke-width="2.4"/></pattern>`;
+  ["S","P","M"].forEach(t=>{ defs+=`<clipPath id="${id}c${t}">${circle(t,"")}</clipPath><mask id="${id}n${t}"><rect x="0" y="0" width="320" height="290" fill="#fff"/>${circle(t,'fill="#000"')}</mask>`; });
+  let body="";
+  an.shaded.forEach(r=>{ let inner=`<rect x="0" y="0" width="320" height="290" fill="url(#${id}h)"/>`;
+    ["S","P","M"].forEach(t=>{ inner= has(t,r)? `<g clip-path="url(#${id}c${t})">${inner}</g>` : `<g mask="url(#${id}n${t})">${inner}</g>`; }); body+=inner; });
+  ["S","P","M"].forEach(t=>{ body+=circle(t,`fill="none" stroke="${t==="M"?"var(--green-ink)":"var(--ink)"}" stroke-width="2.2"`); });
+  const lab={S:[40,40,"end"],P:[280,40,"start"],M:[160,284,"middle"]};
+  ["S","P","M"].forEach(t=>{ const [x,y,a]=lab[t]; body+=`<text x="${x}" y="${y}" text-anchor="${a}" font-size="20" font-weight="800" fill="${t==="M"?"var(--green-ink)":"var(--ink)"}" font-family="var(--f-ui)">${t}</text>`; });
+  an.pluses.forEach(c=>{ const x=c.reduce((s,r)=>s+PT[r][0],0)/c.length, y=c.reduce((s,r)=>s+PT[r][1],0)/c.length;
+    if(c.length>1){ c.forEach(r=>{ body+=`<line x1="${x}" y1="${y}" x2="${PT[r][0]}" y2="${PT[r][1]}" stroke="var(--ok)" stroke-width="1.5" stroke-dasharray="3 3"/>`; }); }
+    body+=`<circle cx="${x}" cy="${y}" r="13" fill="var(--card)" stroke="var(--ok)" stroke-width="2"/><text x="${x}" y="${y+7}" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ok)" font-family="var(--f-ui)">+</text>`; });
+  const leg=labels&&["S","P","M"].some(t=>L[t]!==t)?`<div class="small" style="text-align:center;margin-top:4px"><b>S</b> = ${esc(L.S)} · <b>P</b> = ${esc(L.P)} · <b>M</b> = ${esc(L.M)}</div>`:"";
+  return `<svg viewBox="0 0 320 295" style="width:100%;max-width:340px;display:block;margin:0 auto" role="img" aria-label="Diagram Venna"><defs>${defs}</defs>${body}</svg>`+leg;
+}
+
+/* mały diagram dla jednego zdania (2 koła) */
+function venn2(t){
+  const id="kv"+(++UID); const A=[70,60], B=[130,60], R=45;
+  const c=(p,ex)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${R}" ${ex}/>`;
+  let defs=`<pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--terra)" stroke-width="2.2"/></pattern><clipPath id="${id}a">${c(A,"")}</clipPath><clipPath id="${id}b">${c(B,"")}</clipPath><mask id="${id}nb"><rect width="200" height="120" fill="#fff"/>${c(B,'fill="#000"')}</mask>`;
+  let g="";
+  if(t==="a") g=`<g clip-path="url(#${id}a)"><rect width="200" height="120" fill="url(#${id}h)" mask="url(#${id}nb)"/></g>`;
+  if(t==="e") g=`<g clip-path="url(#${id}a)"><g clip-path="url(#${id}b)"><rect width="200" height="120" fill="url(#${id}h)"/></g></g>`;
+  const plus=(x)=>`<text x="${x}" y="68" text-anchor="middle" font-size="24" font-weight="800" fill="var(--ok)">+</text>`;
+  if(t==="i") g=plus(100); if(t==="o") g=plus(52);
+  return `<svg viewBox="0 0 200 120" style="width:100%;max-width:170px"><defs>${defs}</defs>${g}${c(A,'fill="none" stroke="var(--ink)" stroke-width="2"')}${c(B,'fill="none" stroke="var(--ink)" stroke-width="2"')}<text x="22" y="18" font-weight="800" font-size="15" fill="var(--ink)">S</text><text x="172" y="18" font-weight="800" font-size="15" fill="var(--ink)">P</text></svg>`;
+}
+
+function verdictBox(an){
+  const kids=[]; const st="border:1px solid var(--line);background:var(--sunk);color:var(--ink);border-radius:10px;padding:10px 12px";
+  if(an.venn) kids.push(h("div",{style:st},h("b",{},"Rozwiązanie: sylogizm niezawodny"+(an.mode?" (tryb "+an.mode+")":"")+". "),"Po zaznaczeniu samych przesłanek diagram już pokazuje wniosek."));
+  else if(an.cond) kids.push(h("div",{style:st},h("b",{},"Rozwiązanie: na diagramie Venna zawodny"+(an.mode?" (tryb "+an.mode+")":"")+". "),"W logice tradycyjnej poprawny pod warunkiem, że terminy nie są puste. Żadna reguła nie jest złamana; brakuje tylko założenia, że coś takiego istnieje."));
+  else kids.push(h("div",{style:st},h("b",{},"Rozwiązanie: sylogizm zawodny. "),"Diagram nie pokazuje wniosku."));
+  if(an.err.length) kids.push(h("div",{class:"tip small"},h("b",{},"Złamane reguły:"),h("ul",{style:"margin:.3em 0 0;padding-left:1.2em"},an.err.map(e=>h("li",{},e)))));
+  return h("div",{class:"stack"},kids);
+}
+
+/* ---------- 1. Ściąga ---------- */
+function cheat(el){
+  el.innerHTML="";
+  const types=[["a","SaP","Każde S jest P","kreskujesz część S poza P","S"],["e","SeP","Żadne S nie jest P","kreskujesz część wspólną","S i P"],["i","SiP","Niektóre S są P","+ w części wspólnej","nic"],["o","SoP","Niektóre S nie są P","+ w S poza P","P"]];
+  const grid=h("div",{class:"grid2",style:"grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"},types.map(([t,f,txt,how,d])=>h("div",{class:"card",style:"text-align:center"},h("div",{style:"font-size:22px;font-weight:800"},f),h("div",{class:"small"},txt),h("div",{html:venn2(t)}),h("div",{class:"small muted"},how),h("div",{class:"small"},"rozłożone: ",h("b",{},d)))));
+  el.append(h("div",{class:"lesson"},
+    h("div",{class:"rule"},h("b",{},"Kolokwium 16.12 – sylogistyka. "),"20 minut, zaliczenie od 50%. Najważniejsze: umieć narysować przesłanki na diagramie Venna i stwierdzić, czy wniosek wynika."),
+    h("h3",{},"1. Cztery zdania kategoryczne"),
+    h("p",{class:"small muted"},"Kreska = pole puste. Plus = na pewno coś tam jest. Pamiętaj: podmiot rozłożony w zdaniach OGÓLNYCH (a, e), orzecznik w PRZECZĄCYCH (e, o)."),
+    grid,
+    h("h3",{style:"margin-top:18px"},"2. Konwersja (zamiana S i P)"),
+    h("ul",{html:"<li><b>SeP = PeS</b> i <b>SiP = PiS</b> – diagram ten sam.</li><li><b>SaP</b> – tylko przez ograniczenie: SaP → PiS („każdy człowiek jest grzeszny” ≠ „każdy grzesznik jest człowiekiem”).</li><li><b>SoP</b> – nie odwraca się.</li>"}),
+    h("h3",{},"3. Kwadrat logiczny"),
+    h("ul",{html:"<li><b>a – o</b>, <b>e – i</b>: sprzeczne (zawsze dokładnie jedno prawdziwe).</li><li><b>a – e</b>: przeciwne (nie mogą być razem prawdziwe).</li><li><b>i – o</b>: podprzeciwne (nie mogą być razem fałszywe).</li><li><b>a → i</b>, <b>e → o</b>: podporządkowanie.</li>"}),
+    h("h3",{},"4. Sprawdzanie sylogizmu – krok po kroku"),
+    h("ol",{html:"<li>Wniosek: jego podmiot to <b>S</b>, orzecznik to <b>P</b>. Termin, którego nie ma we wniosku, to <b>M</b>.</li><li>Zapisz przesłanki symbolami (np. MaP, SaM).</li><li>Narysuj trzy koła. Zaznacz <b>tylko przesłanki</b> – najpierw <b>ogólne</b> (kreski), potem <b>szczegółowe</b> (plus).</li><li>Jeśli plus mógłby wpaść do dwóch pól (żadne nie jest zakreskowane), kładziesz go <b>na linii</b>.</li><li>Patrzysz na S i P: czy diagram <b>już pokazuje</b> wniosek? Tak → niezawodny. Nie → zawodny.</li>"}),
+    h("h3",{},"5. Reguły (szybka kontrola bez rysowania)"),
+    h("ol",{html:"<li>Termin średni M rozłożony co najmniej raz.</li><li>Termin nierozłożony w przesłance nie może być rozłożony we wniosku.</li><li>Z dwóch przeczących – nic nie wynika.</li><li>Jedna przecząca → wniosek przeczący (i odwrotnie).</li><li>Z dwóch szczegółowych – nic nie wynika.</li><li>Jedna szczegółowa → wniosek szczegółowy.</li>"}),
+    h("h3",{},"6. Figury i tryby"),
+    h("div",{class:"table-wrap"},h("table",{class:"nt"},h("thead",{},h("tr",{},h("th",{},"Figura"),h("th",{},"Przesłanka większa"),h("th",{},"Przesłanka mniejsza"),h("th",{},"Tryby niezawodne"))),
+      h("tbody",{},[[1,"M–P","S–M","Barbara, Celarent, Darii, Ferio"],[2,"P–M","S–M","Cesare, Camestres, Festino, Baroco"],[3,"M–P","M–S","Disamis, Datisi, Bocardo, Ferison"],[4,"P–M","M–S","Camenes, Dimaris, Fresison"]].map(r=>h("tr",{},r.map(c=>h("td",{},String(c)))))))),
+    h("p",{class:"small muted"},"Samogłoski w nazwie = typy zdań: przesłanka większa, mniejsza, wniosek. Celarent = MeP, SaM, SeP. Tryby takie jak Darapti czy Bramantip są poprawne tylko przy założeniu, że terminy nie są puste – metoda Venna ich nie przepuszcza."),
+    h("div",{class:"tip"},h("b",{},"Przykład z zajęć: "),"Każdy grzesznik potrzebuje przebaczenia (MaP). Każdy człowiek jest grzeszny (SaM). Zatem każdy człowiek potrzebuje przebaczenia (SaP). → Figura I, ",h("b",{},"Barbara"),", niezawodny.",h("div",{html:vennSVG(analyze(1,"aaa"),{S:"człowiek",P:"potrz. przebaczenia",M:"grzesznik"}),style:"margin-top:10px"}))
+  ));
+}
+
+/* ---------- 2. Sprawdź dowolny sylogizm ---------- */
+function builder(el){
+  el.innerHTML="";
+  const st=Store.get("lo:kol:b",{fig:"1",c:["a","a","a"],S:"S",P:"P",M:"M"});
+  const sel=(opts,val,lbl)=>{ const s=h("select",{class:"input"},opts.map(([v,t])=>h("option",{value:v},t))); s.value=val; return h("label",{class:"f"},lbl,s); };
+  const TY=[["a","a – każde … jest …"],["e","e – żadne … nie jest …"],["i","i – niektóre … są …"],["o","o – niektóre … nie są …"]];
+  const fF=sel([["1","I (M–P, S–M)"],["2","II (P–M, S–M)"],["3","III (M–P, M–S)"],["4","IV (P–M, M–S)"]],st.fig,"Figura");
+  const f1=sel(TY,st.c[0],"Przesłanka większa"), f2=sel(TY,st.c[1],"Przesłanka mniejsza"), f3=sel(TY,st.c[2],"Wniosek");
+  const tin=(k,ph)=>{ const i=h("input",{class:"input",value:st[k]===k?"":st[k],placeholder:ph}); return h("label",{class:"f"},"Termin "+k,i); };
+  const tS=tin("S","np. człowiek"), tP=tin("P","np. potrzebujący przebaczenia"), tM=tin("M","np. grzesznik");
+  const out=h("div",{class:"stack",style:"margin-top:14px"});
+  el.append(h("p",{class:"muted"},"Ustaw figurę i typy zdań, a zobaczysz diagram Venna i werdykt. Nazwy terminów są opcjonalne – pomagają przy zadaniach na słowach."),
+    h("div",{class:"card stack"},h("div",{class:"grid2",style:"grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"},fF,f1,f2,f3),h("div",{class:"grid2",style:"grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"},tS,tP,tM)),out);
+  function upd(){
+    const fig=+$("select",fF).value, code=[f1,f2,f3].map(x=>$("select",x).value).join("");
+    const L={S:$("input",tS).value.trim()||"S",P:$("input",tP).value.trim()||"P",M:$("input",tM).value.trim()||"M"};
+    Store.set("lo:kol:b",{fig:String(fig),c:code.split(""),...L});
+    const an=analyze(fig,code); out.innerHTML="";
+    const line=p=>h("div",{},h("b",{class:"mono"},p.x+p.t+p.y)," – ",zd(p.t,L[p.x],L[p.y]));
+    out.append(h("div",{class:"card stack"},line(an.prem[0]),line(an.prem[1]),h("div",{style:"border-top:2px solid var(--ink);padding-top:6px"},h("b",{class:"mono"},"S"+code[2]+"P")," – ",zd(code[2],L.S,L.P))),
+      h("div",{class:"card",html:vennSVG(an,L)}),verdictBox(an));
+  }
+  el.addEventListener("input",upd); el.addEventListener("change",upd); upd();
+}
+
+/* ---------- 3. Trening na przykładach ---------- */
+const EX=[
+ {p:["Każdy grzesznik potrzebuje przebaczenia.","Każdy człowiek jest grzeszny."],c:"Każdy człowiek potrzebuje przebaczenia.",S:"człowiek",P:"potrzebujący przebaczenia",M:"grzesznik",fig:1,code:"aaa"},
+ {p:["Każda ryba jest zwierzęciem.","Żaden stół nie jest zwierzęciem."],c:"Żaden stół nie jest rybą.",S:"stół",P:"ryba",M:"zwierzę",fig:2,code:"aee"},
+ {p:["Każdy pies jest ssakiem.","Każdy kot jest ssakiem."],c:"Każdy kot jest psem.",S:"kot",P:"pies",M:"ssak",fig:2,code:"aaa"},
+ {p:["Żaden kot nie jest psem.","Niektóre zwierzęta są kotami."],c:"Niektóre zwierzęta nie są psami.",S:"zwierzę",P:"pies",M:"kot",fig:1,code:"eio"},
+ {p:["Żadna ryba nie jest ssakiem.","Żaden ptak nie jest rybą."],c:"Żaden ptak nie jest ssakiem.",S:"ptak",P:"ssak",M:"ryba",fig:1,code:"eee"},
+ {p:["Niektórzy blondyni są łysi.","Niektórzy studenci są blondynami."],c:"Niektórzy studenci są łysi.",S:"student",P:"łysy",M:"blondyn",fig:1,code:"iii"},
+ {p:["Każdy człowiek jest śmiertelny.","Niektóre zwierzęta nie są ludźmi."],c:"Niektóre zwierzęta nie są śmiertelne.",S:"zwierzę",P:"śmiertelny",M:"człowiek",fig:1,code:"aoo"},
+ {p:["Każdy święty jest człowiekiem.","Niektórzy święci są męczennikami."],c:"Niektórzy męczennicy są ludźmi.",S:"męczennik",P:"człowiek",M:"święty",fig:3,code:"aii"},
+ {p:["Niektórzy filozofowie nie są teologami.","Każdy filozof jest myślicielem."],c:"Niektórzy myśliciele nie są teologami.",S:"myśliciel",P:"teolog",M:"filozof",fig:3,code:"oao"},
+ {p:["Każdy kleryk jest studentem.","Żaden kleryk nie jest żonaty."],c:"Żaden żonaty nie jest studentem.",S:"żonaty",P:"student",M:"kleryk",fig:3,code:"aee"},
+ {p:["Żaden kamień nie jest żywy.","Każda roślina jest żywa."],c:"Żadna roślina nie jest kamieniem.",S:"roślina",P:"kamień",M:"żywy",fig:2,code:"eae"},
+ {p:["Każdy grzesznik potrzebuje przebaczenia.","Każdy człowiek potrzebuje przebaczenia."],c:"Każdy człowiek jest grzesznikiem.",S:"człowiek",P:"grzesznik",M:"potrzebujący przebaczenia",fig:2,code:"aaa",note:"Wniosek może być prawdziwy, a sylogizm i tak zawodny – liczy się forma, nie treść."},
+ {p:["Każdy męczennik jest świadkiem wiary.","Każdy męczennik jest święty."],c:"Niektórzy święci są świadkami wiary.",S:"święty",P:"świadek wiary",M:"męczennik",fig:3,code:"aai"},
+ {p:["Każdy ssak jest kręgowcem.","Niektóre zwierzęta wodne są ssakami."],c:"Niektóre zwierzęta wodne są kręgowcami.",S:"zwierzę wodne",P:"kręgowiec",M:"ssak",fig:1,code:"aii"},
+ {p:["Każdy ptak ma pióra.","Żaden nietoperz nie jest ptakiem."],c:"Żaden nietoperz nie ma piór.",S:"nietoperz",P:"mający pióra",M:"ptak",fig:1,code:"aee"},
+];
+function trainer(el){
+  el.innerHTML=""; let deck=shuffle(EX), i=0, sc=[0,0], step=0;
+  const box=h("div",{class:"card stack"});
+  el.append(h("p",{class:"muted"},"Najpierw sam ustal S, P, M i spróbuj narysować diagram na kartce. Potem wybierz odpowiedź – zobaczysz rozwiązanie z diagramem."),box);
+  function ask(){
+    box.innerHTML=""; if(i>=deck.length){deck=shuffle(EX);i=0;}
+    const x=deck[i], an=analyze(x.fig,x.code);
+    box.append(h("div",{class:"score"},h("span",{},"Dobrze ",h("b",{},sc[0])),h("span",{},"Źle ",h("b",{},sc[1])),h("span",{},"Przykład ",h("b",{},(i+1)+"/"+deck.length))),
+      h("div",{class:"q-prompt"},x.p[0],h("br"),x.p[1],h("div",{style:"border-top:2px solid var(--ink);margin-top:6px;padding-top:6px"},"Zatem: ",h("b",{},x.c))));
+    const opts=[["niezawodny","Niezawodny"],["zawodny","Zawodny"],["warunkowo","Tylko przy założeniu, że terminy nie są puste"]];
+    const ol=h("div",{class:"q-opts",style:"grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"});
+    opts.forEach(([k,t])=>{ const b=h("button",{class:"q-opt"},t); b.onclick=()=>{ if(ol.dataset.d)return; ol.dataset.d=1; const ok=k===an.verdict; sc[ok?0:1]++; Leitner.log(ok);
+      b.classList.add(ok?"ok":"bad"); if(!ok)[...ol.children][opts.findIndex(o=>o[0]===an.verdict)].classList.add("ok");
+      const L={S:x.S,P:x.P,M:x.M}; const fl=["","I","II","III","IV"][x.fig];
+      box.append(h("div",{class:"feedback "+(ok?"ok":"bad")},ok?"Dobrze!":"Nie tym razem."),
+        h("div",{class:"tip small"},h("div",{},h("b",{},"S"),` = ${x.S}, `,h("b",{},"P"),` = ${x.P}, `,h("b",{},"M"),` = ${x.M}`),
+          h("div",{},"Zapis: ",h("b",{class:"mono"},an.prem[0].x+an.prem[0].t+an.prem[0].y+", "+an.prem[1].x+an.prem[1].t+an.prem[1].y+" ⊢ S"+x.code[2]+"P"),` (figura ${fl})`)),
+        ...[h("div",{html:vennSVG(an,L)}),verdictBox(an),x.note?h("div",{class:"tip small"},x.note):null].filter(Boolean),
+        h("button",{class:"btn pri",onclick:()=>{i++;ask();}},"Następny →")); }; ol.append(b); });
+    box.append(ol);
+  }
+  ask();
+}
+
+/* ---------- 4. Szybkie pytania ---------- */
+const QQ=[
+ ["Jak zaznaczasz SeP na diagramie Venna?",["kreskujesz część wspólną S i P","kreskujesz część S poza P","plus w części wspólnej","plus w S poza P"],0,"„Żadne S nie jest P” – część wspólna jest pusta, więc ją kreskujemy."],
+ ["Jak zaznaczasz SaP?",["kreskujesz część S poza P","kreskujesz część wspólną","plus w części wspólnej","plus w P poza S"],0,"„Każde S jest P” – nie ma S, które byłoby poza P."],
+ ["Jak zaznaczasz SoP?",["plus w części S poza P","plus w części wspólnej","kreskujesz część S poza P","kreskujesz część wspólną"],0,"„Niektóre S nie są P” – istnieje coś w S, co jest poza P."],
+ ["W którym zdaniu rozłożony jest tylko orzecznik?",["SoP","SaP","SeP","SiP"],0,"Orzecznik rozłożony w przeczących (e, o), podmiot w ogólnych (a, e). W SoP tylko P."],
+ ["W którym zdaniu żaden termin nie jest rozłożony?",["SiP","SoP","SaP","SeP"],0,"SiP – szczegółowe twierdzące, nic nie jest rozłożone."],
+ ["Które zdanie odwraca się prosto?",["SeP","SaP","SoP"],0,"SeP = PeS (tak samo SiP = PiS). SaP tylko przez ograniczenie, SoP wcale."],
+ ["SaP jest prawdziwe. SoP jest…",["fałszywe","prawdziwe","nieokreślone"],0,"a i o są sprzeczne."],
+ ["SeP jest prawdziwe. SiP jest…",["fałszywe","prawdziwe","nieokreślone"],0,"e i i są sprzeczne."],
+ ["SaP jest fałszywe. SeP jest…",["nieokreślone","prawdziwe","fałszywe"],0,"a i e są przeciwne: nie mogą być razem prawdziwe, ale mogą być razem fałszywe."],
+ ["Co wynika z dwóch przesłanek przeczących?",["nic","wniosek przeczący","wniosek szczegółowy"],0,"Reguła: z dwóch przeczących nic nie wynika."],
+ ["Przesłanki to MeP i SiM. Co rysujesz najpierw?",["MeP (kreski)","SiM (plus)","obojętnie"],0,"Najpierw ogólne – wtedy wiesz, gdzie dokładnie postawić plus."],
+ ["Gdzie stoi M w figurze I?",["podmiot w większej, orzecznik w mniejszej (M–P, S–M)","orzecznik w obu (P–M, S–M)","podmiot w obu (M–P, M–S)"],0,"Figura I: M–P, S–M (np. Barbara)."],
+ ["Jakie typy zdań ma tryb Celarent?",["e, a, e","a, a, a","e, i, o","a, e, e"],0,"Samogłoski: cElArEnt → MeP, SaM, SeP."],
+ ["Który termin jest terminem większym?",["orzecznik wniosku (P)","podmiot wniosku (S)","ten, którego nie ma we wniosku"],0,"P – orzecznik wniosku; S – podmiot wniosku; M – nie ma go we wniosku."],
+ ["Każdy P jest M, każdy S jest M, więc każdy S jest P. Błąd?",["M nierozłożony","dwie przeczące","dwie szczegółowe"],0,"M jest orzecznikiem w dwóch zdaniach typu a – nigdzie nie jest rozłożony."]
+];
+function quick(el){
+  el.innerHTML=""; let deck=shuffle(QQ), i=0, sc=[0,0]; const box=h("div",{class:"card stack"}); el.append(box);
+  function ask(){ box.innerHTML=""; if(i>=deck.length){deck=shuffle(QQ);i=0;}
+    const [q,o,k,why]=deck[i]; const right=o[k]; const opts=shuffle(o);
+    box.append(h("div",{class:"score"},h("span",{},"Dobrze ",h("b",{},sc[0])),h("span",{},"Źle ",h("b",{},sc[1])),h("span",{},"Pytanie ",h("b",{},(i+1)+"/"+deck.length))),h("div",{class:"q-prompt"},q));
+    const ol=h("div",{class:"q-opts"});
+    opts.forEach(t=>{ const b=h("button",{class:"q-opt"},t); b.onclick=()=>{ if(ol.dataset.d)return; ol.dataset.d=1; const ok=t===right; sc[ok?0:1]++; Leitner.log(ok); b.classList.add(ok?"ok":"bad"); if(!ok)[...ol.children].find(c=>c.textContent===right).classList.add("ok");
+      box.append(h("div",{class:"feedback "+(ok?"ok":"bad")},(ok?"Dobrze. ":"Poprawnie: "+right+". ")+why),h("button",{class:"btn pri",onclick:()=>{i++;ask();}},"Następne →")); }; ol.append(b); });
+    box.append(ol); }
+  ask();
+}
+
+
+/* ---------- 5. Rysuj sam: S/P/M + klikanie po diagramie ---------- */
+const RNAME={1:"tylko S",2:"tylko P",4:"tylko M",3:"S i P (bez M)",5:"S i M (bez P)",6:"P i M (bez S)",7:"środek (S, P i M)"};
+const pkey=c=>[...c].sort((a,b)=>a-b).join("-");
+const pdesc=c=>c.length===1?"plus w polu „"+RNAME[c[0]]+"”":"plus na linii między „"+RNAME[c[0]]+"” a „"+RNAME[c[1]]+"”";
+function regionAt(x,y){ let r=0; for(const t of ["S","P","M"]){ const [cx,cy]=CIRC[t]; if((x-cx)**2+(y-cy)**2<=75*75) r|=BIT[t]; } return r; }
+function drawer(el){
+  el.innerHTML=""; let deck=shuffle(EX), i=0, sc=[0,0];
+  const box=h("div",{class:"card stack"});
+  el.append(h("p",{class:"muted"},"Krok 1: wskaż S, P i M. Krok 2: zaznacz przesłanki na diagramie (klikasz w pola). Krok 3: oceń, czy wniosek wynika."),box);
+  function start(){
+    box.innerHTML=""; if(i>=deck.length){deck=shuffle(EX);i=0;}
+    const x=deck[i], an=analyze(x.fig,x.code), L={S:x.S,P:x.P,M:x.M};
+    box.append(h("div",{class:"score"},h("span",{},"Dobrze ",h("b",{},sc[0])),h("span",{},"Do poprawy ",h("b",{},sc[1])),h("span",{},"Przykład ",h("b",{},(i+1)+"/"+deck.length))),
+      h("div",{class:"q-prompt"},x.p[0],h("br"),x.p[1],h("div",{style:"border-top:2px solid var(--ink);margin-top:6px;padding-top:6px"},"Zatem: ",h("b",{},x.c))));
+    /* krok 1 */
+    const terms=shuffle([x.S,x.P,x.M]);
+    const mk=(lbl)=>{ const s=h("select",{class:"input"},h("option",{value:""},"— wybierz —"),terms.map(t=>h("option",{value:t},t))); return [h("label",{class:"f"},lbl,s),s]; };
+    const [lS,sS]=mk("S – podmiot wniosku"), [lP,sP]=mk("P – orzecznik wniosku"), [lM,sM]=mk("M – termin średni (nie ma go we wniosku)");
+    const s1=h("div",{class:"stack"},h("h3",{},"Krok 1 – terminy"),h("div",{class:"grid2",style:"grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"},lS,lP,lM));
+    const b1=h("button",{class:"btn pri"},"Sprawdź terminy"); s1.append(b1); box.append(s1);
+    let mistakes=0;
+    b1.onclick=()=>{
+      if(!sS.value||!sP.value||!sM.value){ b1.textContent="Wybierz wszystkie trzy"; return; }
+      b1.remove(); [sS,sP,sM].forEach(s=>s.disabled=true);
+      const ok=sS.value===x.S&&sP.value===x.P&&sM.value===x.M; if(!ok) mistakes++;
+      s1.append(...[h("div",{class:"feedback "+(ok?"ok":"bad")},ok?"Dobrze!":"Poprawnie: S = "+x.S+", P = "+x.P+", M = "+x.M+"."),
+        ok?null:h("div",{class:"tip small"},"S i P bierzesz z wniosku („"+x.c+"”): podmiot to S, orzecznik to P. M to termin, który jest w obu przesłankach, a we wniosku go nie ma.")].filter(Boolean));
+      step2();
+    };
+    /* krok 2 */
+    function step2(){
+      const shaded=new Set(), pluses=[]; let tool="kreska", pending=null, hist=[];
+      const sym=(p,txt)=>h("div",{},h("b",{class:"mono"},p.x+p.t+p.y)," – ",txt);
+      const s2=h("div",{class:"stack"},h("h3",{},"Krok 2 – zaznacz przesłanki"),h("div",{class:"tip small"},sym(an.prem[0],x.p[0]),sym(an.prem[1],x.p[1])));
+      const TOOLS=[["kreska","▨ Kreskuj pole"],["plus","+ Plus w polu"],["linia","+ Plus na linii (kliknij 2 sąsiednie pola)"],["gumka","⌫ Gumka"]];
+      const tc=h("div",{class:"chips"},TOOLS.map(([k,t])=>h("button",{class:"chip"+(k===tool?" on":""),"data-k":k},t)));
+      const info=h("div",{class:"small muted",style:"min-height:1.4em"});
+      const canvas=h("div",{style:"cursor:crosshair;user-select:none;-webkit-tap-highlight-color:transparent"});
+      const legend=h("div",{class:"small",style:"text-align:center"},h("b",{},"S")," = "+x.S+" · ",h("b",{},"P")," = "+x.P+" · ",h("b",{},"M")," = "+x.M);
+      tc.onclick=e=>{const b=e.target.closest(".chip"); if(!b)return; tool=b.dataset.k; pending=null; $$(".chip",tc).forEach(c=>c.classList.toggle("on",c===b)); info.textContent=tool==="linia"?"Kliknij pierwsze pole, potem drugie – sąsiednie (różniące się jednym kołem).":""; paint();};
+      function paint(){
+        let svg=vennSVG({shaded,pluses});
+        if(pending) svg=svg.replace("</svg>",`<circle cx="${PT[pending][0]}" cy="${PT[pending][1]}" r="16" fill="none" stroke="var(--gold)" stroke-width="3" stroke-dasharray="4 3"/></svg>`);
+        canvas.innerHTML=svg;
+      }
+      const snap=()=>hist.push([new Set(shaded),pluses.map(p=>[...p])]);
+      canvas.onclick=e=>{
+        const svg=$("svg",canvas); if(!svg||s2.dataset.done) return;
+        const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const q=pt.matrixTransform(svg.getScreenCTM().inverse());
+        const r=regionAt(q.x,q.y); if(!r){ info.textContent="Kliknij wewnątrz któregoś koła."; return; }
+        if(tool==="kreska"){ snap(); shaded.has(r)?shaded.delete(r):shaded.add(r); info.textContent=""; }
+        else if(tool==="plus"){ snap(); const k=pluses.findIndex(p=>p.length===1&&p[0]===r); if(k>=0) pluses.splice(k,1); else pluses.push([r]); info.textContent=""; }
+        else if(tool==="gumka"){ snap(); shaded.delete(r); for(let k=pluses.length-1;k>=0;k--) if(pluses[k].includes(r)) pluses.splice(k,1); }
+        else if(tool==="linia"){
+          if(!pending){ pending=r; info.textContent="Teraz kliknij drugie pole – „"+RNAME[r]+"” + …"; }
+          else if(pending===r){ pending=null; info.textContent="Anulowano."; }
+          else { const d=pending^r; if(d===1||d===2||d===4){ snap(); pluses.push([pending,r]); info.textContent="Plus na linii: „"+RNAME[pending]+"” / „"+RNAME[r]+"”."; } else info.textContent="Te pola nie sąsiadują przez jedną linię – wybierz sąsiednie."; pending=null; }
+        }
+        paint();
+      };
+      const bUndo=h("button",{class:"btn sm",onclick:()=>{ const s=hist.pop(); if(!s)return; shaded.clear(); s[0].forEach(r=>shaded.add(r)); pluses.length=0; s[1].forEach(p=>pluses.push(p)); pending=null; paint(); }},"↶ Cofnij");
+      const bClr=h("button",{class:"btn sm",onclick:()=>{ snap(); shaded.clear(); pluses.length=0; pending=null; paint(); }},"Wyczyść");
+      const b2=h("button",{class:"btn pri"},"Sprawdź rysunek");
+      s2.append(tc,info,h("div",{class:"card"},canvas,legend),h("div",{class:"row"},bUndo,bClr,b2));
+      box.append(s2); paint();
+      b2.onclick=()=>{
+        s2.dataset.done=1; [bUndo,bClr,b2].forEach(b=>b.remove()); tc.remove(); info.remove();
+        const miss=[...an.shaded].filter(r=>!shaded.has(r)), extra=[...shaded].filter(r=>!an.shaded.has(r));
+        const good=an.pluses.map(pkey), mine=pluses.map(pkey);
+        const pMiss=an.pluses.filter(c=>!mine.includes(pkey(c))), pExtra=pluses.filter(c=>!good.includes(pkey(c)));
+        const ok=!miss.length&&!extra.length&&!pMiss.length&&!pExtra.length; if(!ok) mistakes++;
+        const notes=[];
+        miss.forEach(r=>notes.push("Brakuje kreski w polu „"+RNAME[r]+"”."));
+        extra.forEach(r=>notes.push("Niepotrzebna kreska w polu „"+RNAME[r]+"”."));
+        pMiss.forEach(c=>notes.push("Brakuje: "+pdesc(c)+"."));
+        pExtra.forEach(c=>notes.push("Zbędny / źle postawiony: "+pdesc(c)+"."));
+        if(pExtra.some(c=>c.some(r=>an.shaded.has(r)))) notes.push("Pamiętaj: najpierw kreski (zdania ogólne), plus nigdy nie stoi w zakreskowanym polu.");
+        if(pExtra.some(c=>c.length===1)&&pMiss.some(c=>c.length===2)) notes.push("Gdy żaden z dwóch kawałków nie jest zakreskowany, plus idzie na linię.");
+        if(miss.length) notes.push("Przy zdaniu ogólnym kreskujesz całe pole – wszystkie kawałki, także te, przez które przechodzi trzecie koło.");
+        s2.append(...[h("div",{class:"feedback "+(ok?"ok":"bad")},ok?"Rysunek poprawny!":"Rysunek do poprawy – poniżej poprawny diagram."),
+          ok?null:h("div",{class:"tip small"},h("ul",{style:"margin:0;padding-left:1.2em"},notes.map(n=>h("li",{},n)))),
+          ok?null:h("div",{class:"card"},h("div",{class:"small muted",style:"text-align:center"},"Poprawny diagram"),h("div",{html:vennSVG(an,L)}))].filter(Boolean));
+        step3();
+      };
+    }
+    /* krok 3 */
+    function step3(){
+      const s3=h("div",{class:"stack"},h("h3",{},"Krok 3 – czy wniosek wynika?"),h("div",{class:"small muted"},"Wniosek: S"+x.code[2]+"P – "+x.c));
+      const opts=[["niezawodny","Niezawodny"],["zawodny","Zawodny"],["warunkowo","Tylko przy założeniu, że terminy nie są puste"]];
+      const ol=h("div",{class:"q-opts",style:"grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"});
+      opts.forEach(([k,t])=>{ const b=h("button",{class:"q-opt"},t); b.onclick=()=>{ if(ol.dataset.d)return; ol.dataset.d=1; const ok=k===an.verdict; if(!ok) mistakes++;
+        b.classList.add(ok?"ok":"bad"); if(!ok)[...ol.children][opts.findIndex(o=>o[0]===an.verdict)].classList.add("ok");
+        const all=!mistakes; sc[all?0:1]++; Leitner.log(all);
+        s3.append(...[h("div",{class:"feedback "+(ok?"ok":"bad")},ok?"Dobrze! Twoja odpowiedź jest poprawna.":"Nie tym razem."),verdictBox(an),x.note?h("div",{class:"tip small"},x.note):null,h("button",{class:"btn pri",onclick:()=>{i++;start();}},"Następny przykład →")].filter(Boolean)); $(".btn.pri",s3).scrollIntoView({block:"nearest"}); }; ol.append(b); });
+      s3.append(ol); box.append(s3); s3.scrollIntoView({behavior:"smooth",block:"nearest"});
+    }
+  }
+  start();
+}
+
+function kolView(el){
+  el.innerHTML=""; let cur=Store.get("lo:kol","sciaga");
+  const P=[["sciaga","Ściąga"],["sprawdz","Sprawdź sylogizm (Venn)"],["trening","Trening na przykładach"],["rysuj","Rysuj sam (S, P, M + diagram)"],["pytania","Szybkie pytania"]];
+  const chips=h("div",{class:"chips"},P.map(([k,t])=>h("button",{class:"chip"+(k===cur?" on":""),"data-k":k},t)));
+  const body=h("div",{style:"margin-top:14px"});
+  const R={sciaga:cheat,sprawdz:builder,trening:trainer,rysuj:drawer,pytania:quick};
+  chips.onclick=e=>{const b=e.target.closest(".chip"); if(!b)return; cur=b.dataset.k; Store.set("lo:kol",cur); $$(".chip",chips).forEach(c=>c.classList.toggle("on",c===b)); R[cur](body);};
+  el.append(chips,body); (R[cur]||cheat)(body);
+}
+if(!Store.get("lo:kol:seen")){ Store.set("lo:kol:seen",1); Store.set("tab:logika","kolokwium"); }
+MODULES.logika.tabsBefore=(MODULES.logika.tabsBefore||[]).concat([{id:"kolokwium",label:"★ Kolokwium 16.12 – sylogizmy",render:kolView}]);
 })();
 
 /* wygenerowane przez work/gen_logic_kolok.py – nie edytuj ręcznie */
