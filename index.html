@@ -331,6 +331,20 @@ svg.cof .acc-t{font-size:11px;font-weight:700;fill:var(--muted)}
 .lec.due{border-color:var(--terra)}
 .lec.due .n{background:var(--terra-soft);color:var(--terra)}
 .cornell{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;align-items:start}
+.cornell.no-side{grid-template-columns:minmax(0,1fr)}
+.c-lbl-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.c-modes{display:flex;gap:3px;flex:none}
+.c-mode{border:1px solid var(--line);background:transparent;color:inherit;border-radius:8px;width:26px;height:24px;padding:0;font-size:12px;cursor:pointer;opacity:.6;line-height:1}
+.c-mode:hover{opacity:1}.c-mode.on{opacity:1;background:var(--card);border-color:var(--accent,currentColor)}
+.c-tab{display:none}
+.cornell.side-hover{grid-template-columns:34px minmax(0,1fr)}
+.cornell.side-hover .c-side{width:34px;padding:10px 0;overflow:hidden;z-index:6;transition:width .18s ease,box-shadow .18s}
+.cornell.side-hover .c-side .c-in{display:none}
+.cornell.side-hover .c-side .c-tab{display:block;writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;font-weight:700;letter-spacing:.06em;opacity:.75;margin:0 auto;white-space:nowrap}
+.cornell.side-hover .c-side:hover,.cornell.side-hover .c-side:focus-within{width:270px;padding:12px;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.cornell.side-hover .c-side:hover .c-in,.cornell.side-hover .c-side:focus-within .c-in{display:block}
+.cornell.side-hover .c-side:hover .c-tab,.cornell.side-hover .c-side:focus-within .c-tab{display:none}
+@media (max-width:900px),(hover:none){.cornell.side-hover{grid-template-columns:minmax(0,1fr)}.cornell.side-hover .c-side{width:auto;padding:12px}.cornell.side-hover .c-side .c-in{display:block}.cornell.side-hover .c-side .c-tab{display:none}}
 .c-side{position:sticky;top:80px;background:var(--sunk);border-radius:12px;padding:12px;max-height:calc(100vh - 110px);overflow:auto}
 @media (max-width:900px){.cornell{grid-template-columns:minmax(0,1fr)}.c-side{position:static;max-height:none;order:2}}
 .c-lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--green-ink);margin-bottom:8px}
@@ -5823,10 +5837,17 @@ notesView=function(el,sid){
         qi.addEventListener("keydown",e=>{if(e.key==="Enter")addQ();});
         const sum=h("textarea",{class:"input",id:"cs-"+key,rows:"4",placeholder:"Streść wykład w 3–5 zdaniach własnymi słowami…"});
         sum.value=Store.get("sum:"+key,""); sum.addEventListener("input",()=>Store.set("sum:"+key,sum.value));
-        body.append(h("div",{class:"cornell"},
-          h("aside",{class:"c-side"},h("div",{class:"c-lbl"},"Pytania i słowa kluczowe"),qs,h("div",{class:"row",style:"margin-top:8px;flex-wrap:nowrap"},qi,h("button",{class:"btn sm",onclick:addQ},"+"))),
+        const sm=Store.get("cside:mode",Store.get("cside:hidden",false)?"hide":"show");
+        const setSM=m=>{ Store.set("cside:mode",m); draw(); };
+        const smChips=()=>h("div",{class:"c-modes",role:"group","aria-label":"Widoczność panelu pytań"},
+          [["show","📌","Zawsze widoczny"],["hover","👆","Po najechaniu kursorem"],["hide","✕","Ukryj"]].map(([k,ic,l])=>h("button",{class:"c-mode"+(k===sm?" on":""),title:l,"aria-label":l,onclick:()=>setSM(k)},ic)));
+        body.append(...[sm==="hide"?h("div",{class:"row",style:"justify-content:flex-end;margin-bottom:6px;gap:6px"},
+            h("button",{class:"btn sm ghost",onclick:()=>setSM("show")},"📌 Pokaż pytania"),h("button",{class:"btn sm ghost",onclick:()=>setSM("hover")},"👆 Po najechaniu")):null,
+          h("div",{class:"cornell"+(sm==="hide"?" no-side":sm==="hover"?" side-hover":"")},
+          sm==="hide"?null:h("aside",{class:"c-side"},h("div",{class:"c-tab","aria-hidden":"true"},"❓ Pytania"),
+            h("div",{class:"c-in"},h("div",{class:"c-lbl c-lbl-row"},h("span",{},"Pytania i słowa kluczowe"),smChips()),qs,h("div",{class:"row",style:"margin-top:8px;flex-wrap:nowrap"},qi,h("button",{class:"btn sm",onclick:addQ},"+")))),
           h("div",{class:"c-main"},h("div",{class:"note",html:n.html}))),
-          h("div",{class:"c-sum"},h("div",{class:"c-lbl"},"Podsumowanie – własnymi słowami"),sum));
+          h("div",{class:"c-sum"},h("div",{class:"c-lbl"},"Podsumowanie – własnymi słowami"),sum)].filter(Boolean));
       }
       if(cur==="recall"){
         const FR=noteFrags(n);
