@@ -87,6 +87,22 @@ a{color:var(--green-ink)}
 .side button.on .badge{background:rgba(255,255,255,.18)}
 main{min-width:0}
 .bottom{display:none}
+/* menu boczne: 3 tryby */
+.sm-row{display:flex;gap:4px;justify-content:flex-end;padding:0 6px 6px}
+.sm-b{display:grid;place-items:center;width:28px;height:24px;border:1px solid var(--line);border-radius:8px;font-size:12px;cursor:pointer;opacity:.55;user-select:none}
+.sm-b:hover,.sm-b:focus-visible{opacity:1}.sm-b.on{opacity:1;background:var(--sunk)}
+.side-open{display:none}
+html[data-side="hide"] .shell{grid-template-columns:minmax(0,1fr)}
+html[data-side="hide"] .side{display:none}
+html[data-side="hide"] .side-open{display:grid;place-items:center;position:fixed;left:10px;top:84px;z-index:45;width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+html[data-side="hover"] .shell{grid-template-columns:52px minmax(0,1fr)}
+html[data-side="hover"] .side{width:52px;overflow:hidden;z-index:40;border-radius:12px;transition:width .18s ease,box-shadow .18s}
+html[data-side="hover"] .side:not(:hover):not(:has(:focus-visible)) button{font-size:0;gap:0;padding:7px 11px}
+html[data-side="hover"] .side:not(:hover):not(:has(:focus-visible)) .lbl,
+html[data-side="hover"] .side:not(:hover):not(:has(:focus-visible)) .side-logo,
+html[data-side="hover"] .side:not(:hover):not(:has(:focus-visible)) .sm-row{display:none}
+html[data-side="hover"] .side:hover,html[data-side="hover"] .side:has(:focus-visible){width:250px;overflow:auto;background:var(--card);box-shadow:0 12px 34px rgba(0,0,0,.35);padding:6px}
+@media (max-width:860px){html[data-side] .side-open{display:none!important}.sm-row{display:none}html[data-side] .shell{grid-template-columns:minmax(0,1fr)}html[data-side] .side{display:none}}
 
 @media (max-width:860px){
   .shell{grid-template-columns:minmax(0,1fr);padding-bottom:90px}
@@ -4974,6 +4990,14 @@ function setupShell(){
     const th=Store.get("theme",null); if(th) document.documentElement.setAttribute("data-theme",th);
     window.addEventListener("hashchange",render); render(); return; }
   const side=$(".side");
+  /* widoczność menu: zawsze / po najechaniu / ukryte */
+  const applySM=()=>{ const m=Store.get("side:mode","show"); document.documentElement.setAttribute("data-side",m);
+    side.querySelectorAll(".sm-b").forEach(b=>b.classList.toggle("on",b.dataset.m===m)); };
+  const setSideMode=m=>{ Store.set("side:mode",m); applySM(); if(document.activeElement) document.activeElement.blur(); };
+  side.append(h("div",{class:"sm-row",role:"group","aria-label":"Widoczność menu"},
+    [["show","📌","Menu zawsze widoczne"],["hover","👆","Menu po najechaniu kursorem"],["hide","✕","Ukryj menu"]].map(([k,ic,l])=>h("span",{class:"sm-b",role:"button",tabindex:"0","data-m":k,title:l,"aria-label":l,onclick:()=>setSideMode(k),onkeydown:e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSideMode(k);}}},ic))));
+  document.body.append(h("button",{class:"side-open",title:"Pokaż menu","aria-label":"Pokaż menu",onclick:()=>setSideMode("show")},"☰"));
+  setTimeout(applySM,0);
   side.append(h("button",{"data-id":"home",onclick:()=>go("home")},h("span",{class:"badge",style:"--c:var(--terra)"},"⌂"),"Start i terminarz"));
   side.append(h("div",{class:"lbl"},"Przedmioty"));
   SUBJECTS.forEach(s=>side.append(h("button",{"data-id":s.id,onclick:()=>go(s.id)},h("span",{class:"badge",style:"--c:"+s.c},s.code),s.name)));
