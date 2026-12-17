@@ -92,6 +92,7 @@ main{min-width:0}
 .sm-b{display:grid;place-items:center;width:28px;height:24px;border:1px solid var(--line);border-radius:8px;font-size:12px;cursor:pointer;opacity:.55;user-select:none}
 .sm-b:hover,.sm-b:focus-visible{opacity:1}.sm-b.on{opacity:1;background:var(--sunk)}
 .side-open{display:none}
+html[data-side="show"] .shell{max-width:1720px;margin-left:0;padding-left:max(12px,env(safe-area-inset-left,0px))}
 html[data-side="hide"] .shell{grid-template-columns:minmax(0,1fr);max-width:1440px;padding-left:max(60px,env(safe-area-inset-left,0px))}
 html[data-side="hide"] .side{display:none}
 html[data-side="hide"] .side-open{display:grid;place-items:center;position:fixed;left:10px;top:84px;z-index:45;width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
