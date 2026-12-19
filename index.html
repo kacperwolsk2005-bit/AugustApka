@@ -12093,7 +12093,7 @@ function neumize(ps){ const out=[]; let i=0; const D=ps.map(dnum);
    litery c d e f g a h, b = si bemol; zawsze najbliższa oktawa, ' = wyżej, , = niżej */
 function antOwn(src,ref){ const halves=[[]]; let prev=dnum(ref); const bad=[];
   src.replace(/\n/g," ").split(/\s+/).filter(Boolean).forEach(tok=>{
-    if(tok==="*"){ halves.push([]); return; } if(tok==="|"||tok==="†"){ halves[halves.length-1].push({t:"bar",v:"minor"}); return; }
+    if(tok==="*"){ halves.push([]); return; } if(tok==="|"||tok==="†"||tok==="/"){ halves[halves.length-1].push({t:"bar",v:"minor"}); return; }
     const syls=tok.split("-").filter(Boolean);
     syls.forEach((s,si)=>{ const m=s.match(/^([^()]*)\(([^)]*)\)(.*)$/); if(!m){ bad.push(s); return; }
       const ps=[]; const re=/([a-hA-H])([',’]*)/g; let q;
@@ -12187,8 +12187,8 @@ function psalmView(el){
     antTa.placeholder=st.antm==="own"?"Pan(f) jest(g) mo(a)-im(ag) pa(g)-ste(f)-rzem(f) * ni(f)-cze(g)-go(a) mi(g) nie(f) brak(e)-nie(d)."
       :(ANT_SAMPLE[st.lang]+"  (gwiazdka * dzieli antyfonę na pół)");
     antInfo.innerHTML=st.antm==="own"
-      ?"<b>Zapis:</b> po każdej sylabie w nawiasie nuty, sylaby słowa łącz myślnikiem: <code>Pan(f) jest(g) mo(a)-im(ag)</code>. Nuty: <b>c d e f g a h</b>, <b>b</b> = si bemol. Kilka nut w nawiasie to neuma, np. <code>(fg)</code>, <code>(gag)</code>. Apka bierze zawsze najbliższą oktawę; <code>'</code> = oktawa wyżej, <code>,</code> = niżej. <code>*</code> – połowa antyfony, <code>|</code> – oddech."
-      :"<b>Prosta formuła</b> w tonie psalmu: intonacja, recytacja na tenorze, a na końcu zejście na <b>finalis</b> (dźwięk końcowy trybu), żeby psalm zaczął się naturalnie. To uproszczenie do śpiewu z brewiarza – prawdziwa antyfona ma własną melodię. Melodię możesz potem poprawić nuta po nucie.";
+      ?"<b>Zapis:</b> po każdej sylabie w nawiasie nuty, sylaby słowa łącz myślnikiem: <code>Pan(f) jest(g) mo(a)-im(ag)</code>. Nuty: <b>c d e f g a h</b>, <b>b</b> = si bemol. Kilka nut w nawiasie to neuma, np. <code>(fg)</code>, <code>(gag)</code>. Apka bierze zawsze najbliższą oktawę; <code>'</code> = oktawa wyżej, <code>,</code> = niżej. <code>*</code> – połowa antyfony, <code>/</code> lub <code>|</code> – oddech."
+      :"<b>Prosta formuła</b> w tonie psalmu: intonacja, recytacja na tenorze, a na końcu zejście na <b>finalis</b> (dźwięk końcowy trybu), żeby psalm zaczął się naturalnie. Ukośnik <b>/</b> z brewiarza to oddech – w tym miejscu melodia na chwilę opada (jak flexa). To uproszczenie do śpiewu z brewiarza – prawdziwa antyfona ma własną melodię. Melodię możesz potem poprawić nuta po nucie.";
     toOwnBtn.style.display=st.antm==="simple"?"":"none"; };
   const toOwnBtn=h("button",{class:"btn sm ghost"},"✏️ Popraw melodię nuta po nucie");
   const antBody=h("div",{class:"stack",style:"gap:8px"},antTa,antInfo,h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},toOwnBtn,h("label",{class:"chk small",style:"justify-content:flex-start"},repCk,"Powtórz antyfonę po psalmie")),antGuess);
@@ -12241,10 +12241,10 @@ function psalmView(el){
     clefP=F.clef;
     /* antyfona */
     let antCardFn=null;
-    const aSrc=antTxt().trim();
+    const aSrc=antTxt().trim().replace(/^Ant\.\s*/i,"");
     if(st.antm!=="none"&&aSrc){ const warns=[]; const warn=m=>{ if(!warns.includes(m)) warns.push(m); }; let halves=[], bad=[];
-      if(st.antm==="simple"){ const fin=finOf(st.tone,alt); const cad=antCad(fin,ten2);
-        const parts=aSrc.includes("*")?[aSrc.slice(0,aSrc.indexOf("*")),aSrc.slice(aSrc.indexOf("*")+1)]:[aSrc];
+      if(st.antm==="simple"){ const fin=finOf(st.tone,alt); const cad=antCad(fin,ten2); const aS=aSrc.replace(/\s\/\s/g," † ");
+        const parts=aS.includes("*")?[aS.slice(0,aS.indexOf("*")),aS.slice(aS.indexOf("*")+1)]:[aS];
         halves=parts.map((p,pi)=>{ const lastP=pi===parts.length-1; const rows=half(p,st.lang,F,lastP?ten2:ten,{formula:lastP?cad:medF,int:pi===0?intg:null},warn); return rowsToItems(rows); }).filter(x=>x.length); }
       else { const R=antOwn(aSrc,"g4"); halves=R.halves; bad=R.bad;
         const G=guessMode(halves);
