@@ -12067,18 +12067,98 @@ function staffFor(rows,clef,endBar){ const items=[]; rows.forEach(r=>{ items.pus
 function seqOf(rows){ const out=[]; rows.forEach(r=>{ const ps=r.n.p; ps.forEach((p,j)=>out.push([p,((r.r==="kon"||r.flexEnd)&&j===ps.length-1)?2:1])); }); return out; }
 function play(seq){ let t=0; seq.forEach(([p,d])=>{ tone(midiOf(p),t,d*1.15); t+=d; }); return t; }
 
+/* ---------- ANTYFONA: prosta formuła, własne nuty, dobór tonu, lista z Gaudeamus ---------- */
+const DL="cdefgab";
+const dnum=p=>{ const m=String(p).match(/^([a-g])(b?)(\d)$/); return m?DL.indexOf(m[1])+7*(+m[3]):0; };
+const fromD=(d,flat)=>{ const l=DL[((d%7)+7)%7]; return l+(flat&&l==="b"?"b":"")+Math.floor(d/7); };
+const plName=p=>p.startsWith("bb")?"b":p[0]==="b"?"h":p[0];                       // nazwa po polsku: h = si, b = si bemol
+const nn=(p,role)=>({t:"punctum",p:[p],role});
+const finOf=(tk,alt)=>alt?"a4":({D:"d4",E:"e4",F:"f4",G:"g4"})[(TONES.find(x=>x.n===tk)||{}).fin]||"d4";
+/* prosta kadencja antyfony: z tenoru schodkami w dół na finalis trybu (akcent na nucie nad finalis) */
+function antCad(fin,ten){ const f=dnum(fin), t=dnum(ten); const pre=[];
+  for(let d=Math.min(f+3,t-1); d>=f+2; d--){ const p=fromD(d); if(fin[0]==="f"&&p[0]==="b") continue; pre.push(nn(p,"prz")); }
+  return [...pre,nn(fromD(f+1),"akc"),nn(fin,"dod"),nn(fin,"kon")]; }
+const rowsToItems=rows=>{ const it=[]; rows.forEach((r,i)=>{ it.push({t:r.n.t,p:r.n.p,hl:ROLECLS[r.r]||"",mora:r.r==="kon",lab:r.t+(r.end?"":"-"),wb:i===0||rows[i-1].end,labcls:r.acc?"acc-l":""}); if(r.flexEnd) it.push({t:"bar",v:"minima"}); }); return it; };
+/* grupa nut jednej sylaby → neumy */
+function neumize(ps){ const out=[]; let i=0; const D=ps.map(dnum);
+  while(i<ps.length){ const a=D[i], b=D[i+1], c=D[i+2];
+    if(c!==undefined){ if(a<b&&b>c){ out.push({t:"torculus",p:ps.slice(i,i+3)}); i+=3; continue; }
+      if(a>b&&b<c){ out.push({t:"porrectus",p:ps.slice(i,i+3)}); i+=3; continue; }
+      if(a<b&&b<c){ out.push({t:"scandicus",p:ps.slice(i,i+3)}); i+=3; continue; }
+      if(a>b&&b>c){ out.push({t:"climacus",p:ps.slice(i,i+3)}); i+=3; continue; } }
+    if(b!==undefined&&a!==b){ out.push({t:a<b?"pes":"clivis",p:ps.slice(i,i+2)}); i+=2; continue; }
+    out.push({t:"punctum",p:[ps[i]]}); i++; }
+  return out; }
+/* własne nuty: „Pan(f) jest(g) mo(a)-im(ag) pa(g)-ste(f)-rzem(f).”  * – połowa, | – oddech
+   litery c d e f g a h, b = si bemol; zawsze najbliższa oktawa, ' = wyżej, , = niżej */
+function antOwn(src,ref){ const halves=[[]]; let prev=dnum(ref); const bad=[];
+  src.replace(/\n/g," ").split(/\s+/).filter(Boolean).forEach(tok=>{
+    if(tok==="*"){ halves.push([]); return; } if(tok==="|"||tok==="†"){ halves[halves.length-1].push({t:"bar",v:"minor"}); return; }
+    const syls=tok.split("-").filter(Boolean);
+    syls.forEach((s,si)=>{ const m=s.match(/^([^()]*)\(([^)]*)\)(.*)$/); if(!m){ bad.push(s); return; }
+      const ps=[]; const re=/([a-hA-H])([',’]*)/g; let q;
+      while((q=re.exec(m[2]))){ let L=q[1].toLowerCase(), flat=false; if(L==="b") flat=true; if(L==="h") L="b";
+        const li=DL.indexOf(L); let d=li+7*Math.round((prev-li)/7); [...q[2]].forEach(c=>d+=c===","?-7:7); prev=d; ps.push(fromD(d,flat)); }
+      if(!ps.length){ bad.push(s); return; }
+      const last=si===syls.length-1;
+      neumize(ps).forEach((g,gi)=>halves[halves.length-1].push({t:g.t,p:g.p,lab:gi===0?(m[1]+m[3])+(last?"":"-"):"",wb:gi===0&&si===0,cont:gi>0})); }); });
+  const hv=halves.filter(x=>x.some(i=>i.p)); const lastH=hv[hv.length-1];
+  if(lastH){ const li=[...lastH].reverse().find(x=>x.p); if(li) li.mora=true; }
+  return {halves:hv,bad}; }
+/* odwrotnie: rozpisane półantyfony → zapis „własnych nut” (do dalszej edycji melodii) */
+function toOwn(halves,ref){ let prev=dnum(ref); const out=[];
+  halves.forEach((its,hi)=>{ if(hi) out.push(" * "); let cur=null;
+    const flush=()=>{ if(!cur) return; const m=cur.txt.match(/^(.*?)([^\p{L}]*)$/u); out.push(m[1]+"("+cur.n.join("")+")"+m[2]+(cur.hy?"-":" ")); cur=null; };
+    its.forEach(x=>{ if(x.t==="bar"){ flush(); out.push("| "); return; }
+      if(!x.cont||!cur){ flush(); const lab=x.lab||""; cur={txt:lab.replace(/-$/,""),hy:/-$/.test(lab),n:[]}; }
+      x.p.forEach(p=>{ const L=plName(p), li=DL.indexOf(p[0]); const d=dnum(p); const d0=li+7*Math.round((prev-li)/7); const k=Math.round((d-d0)/7); cur.n.push(L+(k>0?"'".repeat(k):",".repeat(-k))); prev=d; }); });
+    flush(); });
+  return out.join("").replace(/\s+\*/g," *").replace(/-\s/g,"-").trim(); }
+/* zgadywanie trybu z melodii: finalis = ostatnia nuta; zakres decyduje: autentyczny / plagalny */
+function guessMode(halves){ const ps=halves.flat().filter(x=>x.p).flatMap(x=>x.p); if(!ps.length) return null;
+  const fin=ps[ps.length-1], D=ps.map(dnum), f=dnum(fin); const pair={d:[1,2],e:[3,4],f:[5,6],g:[7,8]}[fin[0]];
+  if(!pair||fin.startsWith("bb")) return {fin,first:ps[0],odd:true};
+  const lo=Math.min(...D), hi=Math.max(...D); const plag=lo<=f-2||hi<=f+4;
+  return {mode:String(plag?pair[1]:pair[0]),fin,first:ps[0],plag}; }
+/* opcje terminacji dla tonu (z zapisem przeniesionym tonu 4) */
+const termOpts=tk=>{ const F=TFULL[tk]; const o=F.terms.map((t,i)=>[String(i),t[0],t[1]]); if(tk==="4") TFULL["4t"].terms.forEach((t,i)=>o.push(["t"+i,t[0],t[1]])); return o; };
+const termEnd=arr=>{ const l=arr[arr.length-1]; return l.p[l.p.length-1]; };
+/* terminacja, która kończy się najbliżej pierwszej nuty antyfony – tak psalm płynnie wraca do antyfony */
+function bestTerm(tk,first){ let best=null, bd=99; termOpts(tk).forEach(([v,,arr])=>{ const d=Math.abs(dnum(termEnd(arr))-dnum(first)); if(d<bd){ bd=d; best=v; } }); return best; }
+/* oznaczenie z księgi: „1 D²”, „7a”, „VIII G”, „IV E”, „peregrinus” */
+function parseMark(s){ s=(s||"").trim(); if(!s) return null; if(/pereg/i.test(s)) return {tone:"peregrinus",term:""};
+  const m=s.match(/^(VIII|VII|VI|IV|V|III|II|I|[1-8])\.?\s*([a-gA-G](?:\*|²|³|2|3)?)?\s*$/i); if(!m) return null;
+  const R={I:1,II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8}; const tone=String(R[m[1].toUpperCase()]||+m[1]);
+  return {tone,term:(m[2]||"").replace("2","²").replace("3","³")}; }
+const termByName=(tk,name)=>{ if(!name) return null; const o=termOpts(tk); const hit=o.find(x=>x[1]===name)||o.find(x=>x[1].toLowerCase()===name.toLowerCase()); return hit?hit[0]:null; };
+/* antyfony i introity z Gaudeamus: [tytuł, strona, tryb, terminacja (jeśli podana przy kluczu)] */
+const GAUD=[["Gaudete – introit III Niedzieli Adwentu",118,"1"],["Rorate caeli – introit adwentowy (Roraty)",244,"1"],["Puer natus est nobis – introit Bożego Narodzenia",128,"7"],
+ ["Exsurge Domine – pieśń na wejście",139,"2"],["Tunc invocabis – pieśń na wejście",140,"7","a"],["Laetare Jerusalem – introit IV Niedzieli Wielkiego Postu",138,"5"],
+ ["Resurrexi – introit Niedzieli Zmartwychwstania",158,"4"],["Ego sum pastor bonus – antyfona",168,"3","a"],["Spiritus Domini – introit Zesłania Ducha Świętego",177,"8"],
+ ["Adorate Deum – introit III tygodnia",184,"7"],["Dominus secus mare Galilaeae – introit III tygodnia",185,"1"],["Tu es Petrus – antyfona z kantykiem Ef 1,3-10",194,"7"],
+ ["Cibavit – introit Bożego Ciała",220,"2"],["Salve sancta Parens – introit maryjny",245,"2"],["Beata viscera – antyfona na Komunię",247,"1"],
+ ["Requiem aeternam – introit Mszy żałobnej",268,"6"],["Lux aeterna – antyfona na Komunię (żałobna)",270,"8"],["Ego sum resurrectio – antyfona żałobna",272,"2"]];
+function itemStaves(items,clef,endBar){ const per=Math.max(6,Math.floor((Math.min(window.innerWidth||900,1000)-70)/46)); const out=[]; let i=0;
+  while(i<items.length){ let j=Math.min(items.length,i+per); while(j<items.length&&items[j].cont) j++; const ch=items.slice(i,j); if(j>=items.length&&endBar) ch.push({t:"bar",v:endBar});
+    const r=sqStaff(ch,{clef,lgap:3,wgap:16}); const m=r.svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/); if(m) r.svg=r.svg.replace(/style="max-width:[^"]*"/,`width="${Math.round(m[1]*1.35)}" height="${Math.round(m[2]*1.35)}"`); out.push(r); i=j; }
+  return out; }
+const itemsSeq=its=>{ const out=[]; its.forEach(x=>{ if(x.t==="bar"||!x.p) return; x.p.forEach((p,j)=>out.push([p,(x.mora&&j===x.p.length-1)?2:1])); }); return out; };
+
 /* ---------- widok ---------- */
 const DOX={la:["Glória Pátri, et Fílio, * et Spirítui Sáncto.","Sícut érat in princípio, et núnc, et sémper, * et in saécula saeculórum. Amen."],pl:["Chwała Ojcu i Synowi, * i Duchowi Świętemu.","Jak była na początku, teraz i zawsze, * i na wieki wieków. Amen."]};
 const SAMPLE={la:"Díxit Dóminus Dómino méo: * Séde a déxtris méis.\nDónec pónam inimícos túos, * scabéllum pédum tuórum.\nVírgam virtútis túae emíttet Dóminus ex Sion: † domináre in médio * inimicórum tuórum.",pl:"Pan jest moim pasterzem, * niczego mi nie braknie.\nPozwala mi leżeć na zielonych pastwiskach, † prowadzi mnie nad wody, * gdzie mogę odpocząć."};
+const ANT_SAMPLE={pl:"Pan jest moim pasterzem, * niczego mi nie braknie.",la:"Dóminus régit me, * et níhil míhi déerit."};
 function psalmView(el){
   el.innerHTML="";
   const st=Store.get("ps:opt",{tone:"1",term:0,lang:"la",into:"first",dox:true,text:"",simple:false});
+  if(!st.antm) st.antm="none"; if(st.antRep===undefined) st.antRep=true;
   const save=()=>Store.set("ps:opt",st);
   const toneSel=h("select",{class:"input"},TONES.map(T=>h("option",{value:T.n},T.n==="peregrinus"?"Tonus peregrinus":"Ton "+T.n)));
   const termSel=h("select",{class:"input"});
   const fillTerms=()=>{ termSel.innerHTML=""; const F=TFULL[st.tone]; const opts=F.terms.map((t,i)=>[String(i),t[0]]); if(st.tone==="4") TFULL["4t"].terms.forEach((t,i)=>opts.push(["t"+i,t[0]+" (zapis o kwartę wyżej)"]));
     opts.forEach(([v,n])=>termSel.append(h("option",{value:v},st.tone==="peregrinus"?"jedyna":n))); if(![...termSel.options].some(o=>o.value===String(st.term))) st.term="0"; termSel.value=String(st.term); };
   toneSel.value=st.tone; fillTerms();
+  const setTone=(tk,term,why)=>{ st.tone=tk; st.term=term!=null?term:"0"; toneSel.value=tk; fillTerms(); save(); run(); if(why) toast(why); };
   const langSel=h("div",{class:"chips sm"},[["la","Łacina"],["pl","Polski"]].map(([k,n])=>h("button",{class:"chip"+(st.lang===k?" on":""),"data-k":k},n)));
   const intoSel=h("select",{class:"input"},[["first","Intonacja w 1. wersecie (psalm)"],["all","Intonacja w każdym (kantyk)"],["none","Bez intonacji"]].map(([v,n])=>h("option",{value:v},n))); intoSel.value=st.into;
   const doxCk=h("input",{type:"checkbox",checked:st.dox?true:null});
@@ -12087,7 +12167,45 @@ function psalmView(el){
   const ins=c=>{ const a=ta.selectionStart, b=ta.selectionEnd; ta.value=ta.value.slice(0,a)+c+ta.value.slice(b); ta.focus(); ta.selectionStart=ta.selectionEnd=a+c.length; };
   const out=h("div",{class:"stack",style:"gap:12px;margin-top:12px"});
   const overrides={}; // tekst połowy → zestaw indeksów akcentów
+  /* ----- karta antyfony ----- */
+  const antChips=h("div",{class:"chips sm"},[["none","Bez antyfony"],["simple","Prosta formuła"],["own","Własne nuty"]].map(([k,n])=>h("button",{class:"chip"+(st.antm===k?" on":""),"data-k":k},n)));
+  const antTa=h("textarea",{class:"input ps-ant",rows:"2"});
+  const antInfo=h("div",{class:"small"}); const antGuess=h("div",{class:"small"});
+  const repCk=h("input",{type:"checkbox",checked:st.antRep?true:null});
+  const markIn=h("input",{class:"input",placeholder:"np. 1 D², 7a, VIII G, IV E",style:"max-width:220px"});
+  const applyMark=()=>{ const M=parseMark(markIn.value); if(!M||!TFULL[M.tone]){ toast("Nie rozpoznaję oznaczenia – wpisz np. 1 D², 7a albo VIII G"); return; }
+    const tv=termByName(M.tone,M.term); setTone(M.tone,tv,"Ustawiono ton "+M.tone+(tv!=null?" i terminację "+M.term:"")+(M.term&&tv==null?" (terminacji „"+M.term+"” nie ma w tym tonie – zostawiono pierwszą)":"")); };
+  markIn.onkeydown=e=>{ if(e.key==="Enter") applyMark(); };
+  const gaSel=h("select",{class:"input"},h("option",{value:""},"— antyfony i introity z Gaudeamus —"),GAUD.map((g,i)=>h("option",{value:String(i)},g[0]+" · tryb "+g[2]+(g[3]?g[3]:"")+" · s. "+g[1])));
+  const gaBtn=h("button",{class:"btn sm",style:"display:none"},"📖 Otwórz");
+  gaSel.onchange=()=>{ const g=GAUD[+gaSel.value]; if(!g){ gaBtn.style.display="none"; return; } gaBtn.style.display=""; gaBtn.textContent="📖 Otwórz s. "+g[1];
+    const tv=termByName(g[2],g[3]); setTone(g[2],tv,"Ton "+g[2]+(g[3]?" "+g[3]:"")+" – jak przy antyfonie w Gaudeamus"+(g[3]?"":". Terminację sprawdź po E u o u a e w śpiewniku")); };
+  gaBtn.onclick=()=>{ const g=GAUD[+gaSel.value]; if(g&&window.LIB) LIB.open("gaudeamus",g[1]+4); else toast("Biblioteka niedostępna"); };
+  const antTxt=()=>st.antm==="own"?(st.antO||""):(st.antS||"");
+  const showAnt=()=>{ $$(".chip",antChips).forEach(c=>c.classList.toggle("on",c.dataset.k===st.antm)); antBody.style.display=st.antm==="none"?"none":"";
+    antTa.value=antTxt(); antTa.rows=st.antm==="own"?3:2;
+    antTa.placeholder=st.antm==="own"?"Pan(f) jest(g) mo(a)-im(ag) pa(g)-ste(f)-rzem(f) * ni(f)-cze(g)-go(a) mi(g) nie(f) brak(e)-nie(d)."
+      :(ANT_SAMPLE[st.lang]+"  (gwiazdka * dzieli antyfonę na pół)");
+    antInfo.innerHTML=st.antm==="own"
+      ?"<b>Zapis:</b> po każdej sylabie w nawiasie nuty, sylaby słowa łącz myślnikiem: <code>Pan(f) jest(g) mo(a)-im(ag)</code>. Nuty: <b>c d e f g a h</b>, <b>b</b> = si bemol. Kilka nut w nawiasie to neuma, np. <code>(fg)</code>, <code>(gag)</code>. Apka bierze zawsze najbliższą oktawę; <code>'</code> = oktawa wyżej, <code>,</code> = niżej. <code>*</code> – połowa antyfony, <code>|</code> – oddech."
+      :"<b>Prosta formuła</b> w tonie psalmu: intonacja, recytacja na tenorze, a na końcu zejście na <b>finalis</b> (dźwięk końcowy trybu), żeby psalm zaczął się naturalnie. To uproszczenie do śpiewu z brewiarza – prawdziwa antyfona ma własną melodię. Melodię możesz potem poprawić nuta po nucie.";
+    toOwnBtn.style.display=st.antm==="simple"?"":"none"; };
+  const toOwnBtn=h("button",{class:"btn sm ghost"},"✏️ Popraw melodię nuta po nucie");
+  const antBody=h("div",{class:"stack",style:"gap:8px"},antTa,antInfo,h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},toOwnBtn,h("label",{class:"chk small",style:"justify-content:flex-start"},repCk,"Powtórz antyfonę po psalmie")),antGuess);
+  antChips.onclick=e=>{ const b=e.target.closest(".chip"); if(!b) return; st.antm=b.dataset.k; if(st.antm==="simple"&&!st.antS) st.antS=ANT_SAMPLE[st.lang]; save(); showAnt(); run(); };
+  antTa.oninput=()=>{ if(st.antm==="own") st.antO=antTa.value; else st.antS=antTa.value; save(); clearTimeout(antTa._t); antTa._t=setTimeout(run,450); };
+  repCk.onchange=()=>{ st.antRep=repCk.checked; save(); run(); };
+  let lastAnt=null;
+  toOwnBtn.onclick=()=>{ if(!lastAnt||!lastAnt.halves.length){ toast("Najpierw wpisz antyfonę"); return; } st.antO=toOwn(lastAnt.halves,lastAnt.ref); st.antm="own"; save(); showAnt(); run(); toast("Przeniesiono do „Własne nuty” – zmień litery w nawiasach"); };
+  const antCard=h("div",{class:"card stack"},h("b",{},"🎵 Antyfona"),antChips,antBody,
+    h("details",{class:"small"},h("summary",{},"Dobierz ton psalmu do antyfony"),
+      h("div",{class:"stack",style:"gap:8px;margin-top:8px"},
+        h("div",{},"Przy antyfonie w księdze stoi tryb i końcówka (np. ",h("b",{},"1 D²"),", ",h("b",{},"7a"),", ",h("b",{},"VIII G"),") albo nuty nad ",h("b",{},"E u o u a e"),". Wpisz je – apka ustawi ton i terminację."),
+        h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},markIn,h("button",{class:"btn sm",onclick:applyMark},"Ustaw")),
+        h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},gaSel,gaBtn),
+        h("div",{class:"muted"},"Przy „Własnych nutach” apka sama zgaduje tryb z melodii i proponuje terminację, która kończy się najbliżej pierwszej nuty antyfony."))));
   el.append(h("div",{class:"tip small",html:"<b>Rozpisz psalm na ton.</b> Wpisz wersety (jeden w linii) z gwiazdką <b>*</b> w środku i krzyżykiem <b>†</b> tam, gdzie jest flexa. Aplikacja podzieli tekst na sylaby, znajdzie akcenty i pod każdą sylabą pokaże neumę – możesz odsłuchać każdy werset. Akcent zaznaczony źle? Kliknij sylabę w wierszu pod tekstem."}),
+    antCard,
     h("div",{class:"card stack"},
       h("div",{class:"grid2 ps-opts"},h("label",{class:"f"},"Ton",toneSel),h("label",{class:"f"},"Terminacja (końcówka)",termSel),h("label",{class:"f"},"Intonacja",intoSel),h("div",{class:"f"},h("span",{class:"small"},"Język tekstu"),langSel)),
       ta,h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm",onclick:()=>ins(" * ")},"✱ wstaw *"),h("button",{class:"btn sm",onclick:()=>ins(" † ")},"† wstaw flexę"),
@@ -12096,28 +12214,54 @@ function psalmView(el){
       h("label",{class:"chk small",style:"justify-content:flex-start"},simCk,h("span",{},h("b",{},"Wariant uproszczony – jeden akcent"),h("span",{class:"muted"}," (dla tekstów polskich; odejście od Gaudeamus: w tonach 1, 3, 5 i 7 melodia dopasowuje się tylko do ostatniego akcentu)"))),
       h("label",{class:"chk small",style:"justify-content:flex-start"},doxCk,"Dodaj doksologię („Chwała Ojcu…”) na końcu"),
       h("div",{class:"row",style:"gap:6px"},h("button",{class:"btn pri",onclick:()=>run()},"🎼 Rozpisz"),h("button",{class:"btn",onclick:ev=>playAll(ev.currentTarget)},"▶ Zagraj wszystko"),h("button",{class:"btn ghost",onclick:()=>C.stopPlay()},"⏹")),C.tempoPick()),out);
+  showAnt();
   toneSel.onchange=()=>{ st.tone=toneSel.value; st.term="0"; fillTerms(); save(); run(); };
   termSel.onchange=()=>{ st.term=termSel.value; save(); run(); };
   intoSel.onchange=()=>{ st.into=intoSel.value; save(); run(); };
   doxCk.onchange=()=>{ st.dox=doxCk.checked; save(); run(); };
   simCk.onchange=()=>{ st.simple=simCk.checked; save(); run(); };
-  langSel.onclick=e=>{ const b=e.target.closest(".chip"); if(!b) return; const was=ta.value.trim()===SAMPLE[st.lang].trim()||!ta.value.trim(); st.lang=b.dataset.k; st.text=was?SAMPLE[st.lang]:ta.value; save(); psalmView(el); };
+  langSel.onclick=e=>{ const b=e.target.closest(".chip"); if(!b) return; const was=ta.value.trim()===SAMPLE[st.lang].trim()||!ta.value.trim(); const wasA=(st.antS||"").trim()===ANT_SAMPLE[st.lang]; st.lang=b.dataset.k; st.text=was?SAMPLE[st.lang]:ta.value; if(wasA) st.antS=ANT_SAMPLE[st.lang]; save(); psalmView(el); };
   let seqs=[], cards=[], printable=[], clefP="c4"; const accOpen=new Set();
   const pItems=(rows,end,star)=>{ const it=[]; rows.forEach((r,i)=>{ const lastOfHalf=i===rows.length-1; it.push({t:r.n.t,p:r.n.p,mora:r.r==="kon",wb:i===0||rows[i-1].end,lab:r.t+(r.end?"":"-")+(r.flexEnd?" †":"")+(lastOfHalf&&star?" *":"")}); if(r.flexEnd) it.push({t:"bar",v:"minima"}); }); it.push({t:"bar",v:end}); return it; };
+  const aItems=(halves,end)=>{ const it=[]; halves.forEach((H,hi)=>{ H.forEach(x=>it.push({t:x.t,p:x.p,v:x.v,mora:x.mora,wb:x.wb,cont:x.cont,lab:x.lab})); if(hi<halves.length-1){ const l=[...it].reverse().find(x=>x.lab); if(l) l.lab+=" *"; it.push({t:"bar",v:"minor"}); } }); it.push({t:"bar",v:end}); return it; };
   function doPrint(o){ if(!printable.length) run();
-    const flows=printable.map((V,vi)=>{ const items=[...pItems(V.r1,"minor",true),...pItems(V.r2,vi===printable.length-1?"finalis":"maior",false)];
-      if(vi===0&&o.drop&&items[0]&&items[0].lab){ const m=items[0].lab.match(/^([^\p{L}]*)(\p{L})(.*)$/u); if(m){ items[0]={...items[0],lab:m[1]+m[3]}; return {items,drop:m[2].toUpperCase(),gap:true}; } }
-      return {items,gap:true}; });
-    const T=TONES.find(x=>x.n===st.tone);
+    const flows=printable.map((V,vi)=>{ const lastV=vi===printable.length-1; const items=V.ant?aItems(V.ant,lastV?"finalis":"maior"):[...pItems(V.r1,"minor",true),...pItems(V.r2,lastV?"finalis":"maior",false)];
+      const lead=V.ant?"Ant.":null;
+      if(vi===0&&o.drop&&items[0]&&items[0].lab){ const m=items[0].lab.match(/^([^\p{L}]*)(\p{L})(.*)$/u); if(m){ items[0]={...items[0],lab:m[1]+m[3]}; return {items,drop:m[2].toUpperCase(),gap:true,lead}; } }
+      return {items,gap:true,lead}; });
     C.printSheet({kicker:o.kicker,title:o.title,clef:clefP,flows,note:(st.tone==="peregrinus"?"Tonus peregrinus":"Ton "+st.tone)}); }
   const pp=C.printPanel("ps","PSALM",doPrint); out.before(pp);
   function run(){ C.keepPos(out,run0); }
-  function run0(){ st.text=ta.value; save(); out.innerHTML=""; seqs=[]; cards=[]; printable=[];
+  function run0(){ st.text=ta.value; save(); out.innerHTML=""; seqs=[]; cards=[]; printable=[]; antGuess.innerHTML=""; lastAnt=null;
     const T=TONES.find(x=>x.n===st.tone); const alt=String(st.term).startsWith("t"); const F=alt?TFULL["4t"]:TFULL[st.tone];
     const term=F.terms[alt?+String(st.term).slice(1):+st.term]||F.terms[0];
     const ten=F.ten||T.ten, ten2=F.ten2||T.ten2||ten, intg=F.int!==undefined?F.int:T.int;
     let termF=term[1].some(n=>n.role==="prz")?term[1]:[...F.prep,...term[1]]; let medF=F.med;
     if(st.simple){ medF=simplify(F.med); termF=simplify(termF); }
+    clefP=F.clef;
+    /* antyfona */
+    let antCardFn=null;
+    const aSrc=antTxt().trim();
+    if(st.antm!=="none"&&aSrc){ const warns=[]; const warn=m=>{ if(!warns.includes(m)) warns.push(m); }; let halves=[], bad=[];
+      if(st.antm==="simple"){ const fin=finOf(st.tone,alt); const cad=antCad(fin,ten2);
+        const parts=aSrc.includes("*")?[aSrc.slice(0,aSrc.indexOf("*")),aSrc.slice(aSrc.indexOf("*")+1)]:[aSrc];
+        halves=parts.map((p,pi)=>{ const lastP=pi===parts.length-1; const rows=half(p,st.lang,F,lastP?ten2:ten,{formula:lastP?cad:medF,int:pi===0?intg:null},warn); return rowsToItems(rows); }).filter(x=>x.length); }
+      else { const R=antOwn(aSrc,"g4"); halves=R.halves; bad=R.bad;
+        const G=guessMode(halves);
+        if(G){ if(G.odd) antGuess.append(h("div",{class:"tip small"},"Antyfona kończy się na „"+plName(G.fin)+"” – to nietypowa finalis (np. tryb przeniesiony). Ton wybierz według oznaczenia w księdze."));
+          else { const bt=bestTerm(G.mode,G.first); const tn=termOpts(G.mode).find(x=>x[0]===bt); const same=G.mode===st.tone&&String(st.term)===String(bt);
+            antGuess.append(h("div",{class:"tip small"},"🔎 Melodia kończy się na „",h("b",{},plName(G.fin)),"”"+(G.plag?" i krąży wokół niej":" i wznosi się wysoko nad nią")+" → najpewniej ",h("b",{},"tryb "+G.mode),". Terminacja, która najładniej prowadzi do pierwszej nuty antyfony („"+plName(G.first)+"”): ",h("b",{},tn?tn[1]:"–"),". ",
+              same?h("span",{class:"muted"},"✓ ustawione"):h("button",{class:"btn sm",onclick:()=>setTone(G.mode,bt,"Ustawiono ton "+G.mode+(tn?" i terminację "+tn[1]:""))},"Ustaw ton "+G.mode+(tn?" "+tn[1]:"")),
+              h("div",{class:"muted",style:"margin-top:4px"},"To przybliżenie z melodii – jeśli w księdze stoi inne oznaczenie, wpisz je w „Dobierz ton psalmu do antyfony”."))); } } }
+      if(bad.length) warns.push("Bez nut (pominięto): "+bad.slice(0,6).join(", ")+(bad.length>6?"…":"")+". Po każdej sylabie dopisz nuty w nawiasie, np. Pan(f).");
+      if(halves.length){ lastAnt={halves,ref:"g4"};
+        antCardFn=(label)=>{ const seq=[]; halves.forEach((H,hi)=>{ if(hi) seq.push(["rest",1]); seq.push(...itemsSeq(H)); });
+          const card=h("div",{class:"card stack ps-v ps-ant-v"},h("div",{class:"row",style:"justify-content:space-between;gap:8px;flex-wrap:nowrap"},h("b",{class:"small"},label),h("button",{class:"btn sm",onclick:ev=>C.playHL(seq,ev.currentTarget.closest(".ps-v"),{btn:ev.currentTarget})},"▶ Zagraj")));
+          halves.forEach((H,hi)=>{ if(hi) card.append(h("div",{class:"ps-star"},"*")); itemStaves(H,F.clef,hi===halves.length-1?"maior":"minor").forEach(x=>card.append(h("div",{class:"ch-sv ps-staff",html:x.svg}))); });
+          if(warns.length) card.append(h("div",{class:"small muted"},"ℹ️ "+warns.join(" ")));
+          out.append(card); cards.push(card); seqs.push(seq); printable.push({ant:halves}); };
+        antCardFn("🎵 Antyfona"); }
+      else if(bad.length) out.append(h("div",{class:"card small"},h("b",{},"Antyfona: "),"nie znalazłem żadnych nut. "+warns.join(" "))); }
     let lines=ta.value.split(/\n/).map(l=>l.trim()).filter(Boolean); if(st.dox) lines=lines.concat(DOX[st.lang]);
     if(!lines.length){ out.append(h("p",{class:"small muted"},"Wpisz przynajmniej jeden werset.")); return; }
     lines.forEach((line,li)=>{ const warns=[]; const warn=m=>{ if(!warns.includes(m)) warns.push(m); };
@@ -12126,7 +12270,7 @@ function psalmView(el){
       const useInt=intg&&(st.into==="all"||(st.into==="first"&&li===0));
       const r1=fix(half(a,st.lang,F,ten,{formula:medF,int:useInt?intg:null},warn),a,F,ten,{formula:medF,int:useInt?intg:null},warn);
       const r2=fix(half(b,st.lang,F,ten2,{formula:termF},warn),b,F,ten2,{formula:termF},warn);
-      printable.push({r1,r2}); clefP=F.clef;
+      printable.push({r1,r2});
       const s1=staves(r1,F.clef,"maior"), s2=staves(r2,F.clef,"finalis");
       const seq=[...seqOf(r1),["rest",1],...seqOf(r2)]; seqs.push(seq);
       const accRow=(txt,rows,side)=>h("div",{class:"ps-syl"},rows.map((r,i)=>h("button",{class:"ps-s"+(r.acc?" on":""),title:"Kliknij, żeby zaznaczyć / zdjąć akcent",onclick:()=>{ const key=side+"|"+txt; const cur=overrides[key]||new Set(rows.map((x,j)=>x.acc?j:-1).filter(j=>j>=0)); cur.has(i)?cur.delete(i):cur.add(i); overrides[key]=cur; run(); }},r.t.replace(/[,.;:!?]+$/,""))));
@@ -12135,6 +12279,7 @@ function psalmView(el){
         ...s1.map(x=>h("div",{class:"ch-sv ps-staff",html:x.svg})),h("div",{class:"ps-star"},"*"),...s2.map(x=>h("div",{class:"ch-sv ps-staff",html:x.svg})),
         (()=>{ const d=h("details",{class:"small",open:accOpen.has(li)?true:null},h("summary",{},"Akcenty – popraw, jeśli źle"),accRow(a,r1,"a"),accRow(b,r2,"b")); d.ontoggle=()=>{ d.open?accOpen.add(li):accOpen.delete(li); }; return d; })(),
         warns.length?h("div",{class:"small muted"},"ℹ️ "+warns.join(" ")):null); out.append(vcard); cards.push(vcard); });
+    if(antCardFn&&st.antRep) antCardFn("🎵 Antyfona (powtórzenie)");
     function fix(rows,txt,F2,tn,o,w){ const key=(o.formula===medF?"a":"b")+"|"+txt; const ov=overrides[key]; if(!ov) return rows;
       // przelicz z ręcznymi akcentami
       const parts=txt.split("†"); let res=[], off=0;
