@@ -12415,7 +12415,7 @@ function segment(text,tone,opts){
       if(opts.autoFlex) for(let j=segs.length-1;j>=0;j--){ const sg=segs[j]; if(!["punctum","question"].includes(sg.type)) continue; const ws=sg.words; const tot=ws.reduce((a,x)=>a+x.sy.length,0); if(tot<14) continue;
         let acc=0, cut=-1; ws.forEach((w,k)=>{ if(cut<0&&k>0&&/^i$/i.test(w.sy.map(x=>x.t).join("").replace(/[^\p{L}]/gu,""))&&acc>=5&&tot-acc>=6) cut=k; acc+=w.sy.length; });
         if(cut>0) segs.splice(j,1,{words:ws.slice(0,cut),type:"flex"},{words:ws.slice(cut),type:sg.type}); }
-      segs.forEach(s=>{ s.sy=s.words.flatMap(w=>w.sy); if(tone==="1"&&opts.metSi) s.si=true; });
+      segs.forEach(s=>s.sy=s.words.flatMap(w=>w.sy));
       sents.length&&out.push({sent:"s",segs}); });
   });
   // zakończenie czytania (ton II): ostatnie zdanie dzielimy na dwie frazy
@@ -12461,7 +12461,7 @@ function melody(seg,tone,ctx={}){ if(seg.fixed) return seg.sy.map((_,i)=>tk(seg.
   if(T==="title"&&tone==="2"){ const A=lastAccent(sy); let B=-1; for(let i=A-1;i>=Math.max(0,A-4);i--) if(/^(do|z)$/i.test(sy[i].t.replace(/[^\p{L}]/gu,""))){ B=i; break; }
     if(B<0) B=pickBefore(sy,A,true); return epiPunctum(R,sy,A,B); }
   if(T==="title"||T==="acclam"||(tone==="1"&&(T==="punctum"||T==="concl"||T==="conclA"||T==="conclB"))){ const A=lastAccent(sy); R[A].acc=true; R[A].mora=true; fin(A+1,FA); if(A===n-1) R[A].p=[FA]; return R; }
-  if(tone==="1"&&T==="metrum"){ const A=lastAccent(sy); R[A].acc=true; R[A].mora=true; fin(A+1,seg.si?SI:LA); if(A===n-1&&seg.si) R[A].p=[SI]; return R; }
+  if(tone==="1"&&T==="metrum"){ const A=lastAccent(sy); R[A].acc=true; R[A].mora=true; fin(A+1,LA); return R; }
   if(T==="question"){ const A=lastAccent(sy); for(let i=0;i<A;i++) R[i].p=[SI]; if(A-2>=0) R[A-2].p=[LA]; R[A].p=[SI,DO]; R[A].acc=true; fin(A+1,DO); if(A===n-1) R[A].mora=true; return R; }
   if(tone==="2"&&(T==="punctum"||T==="concl")){ const A=lastAccent(sy); return epiPunctum(R,sy,A,pickBefore(sy,A,true)); }
   if(tone==="2"&&T==="metrum"){ const A=lastAccent(sy); const A1=seg.cnt?pickCnt(sy,A):pickBefore(sy,A,false);
@@ -12620,7 +12620,7 @@ function seqOf(segs){ const out=[]; segs.forEach(({seg,R})=>{ R.forEach(r=>{ r.p
 
 function lectioView(el){
   el.innerHTML="";
-  const st=Store.get("lc:opt",{tone:"1",text:SAMPLE["1"],title:true,acclam:true,concl:true,comma:"auto"}); if(st.enumM===undefined) st.enumM=true; if(st.metC===undefined) st.metC=true; if(st.metSi===undefined) st.metSi=true;
+  const st=Store.get("lc:opt",{tone:"1",text:SAMPLE["1"],title:true,acclam:true,concl:true,comma:"auto"}); if(st.enumM===undefined) st.enumM=true; if(st.metC===undefined) st.metC=true;
   if(!EVT[st.etone]) st.etone="pr"; if(!st.evg) st.evg="Mateusza"; if(st.evDlg===undefined) st.evDlg=true; if(st.inton===undefined) st.inton=true;
   const EV=st.tone==="ev", ET=EVT[st.etone]; CLEF=EV?ET.clef:"c3";
   const save=()=>Store.set("lc:opt",st);
@@ -12643,7 +12643,7 @@ function lectioView(el){
     h("div",{class:"card stack"},toneSel,evBox,ta,
       h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm ghost",onclick:()=>{ ta.value=SAMPLE[st.tone]; run(); }},"Przykład z księgi"),h("button",{class:"btn sm ghost",onclick:()=>{ if(!confirm("Usunąć wszystkie ręczne poprawki (akcenty, podziały, nuty, sylaby)?")) return; for(const k in ov) delete ov[k]; saveOv(); run(); }},"↺ Usuń poprawki")),
       EV?ck("evDlg","Na początku „Pan z wami” – „I z duchem twoim” i po tytule „Chwała Tobie, Panie”"):ck("title","Pierwsza linia to tytuł („Z Księgi…”, „Czytanie z Listu…”)"),
-      ck("acclam",EV?"Na końcu „Oto słowo Pańskie” – „Chwała Tobie, Chryste”":"Dodaj „Oto słowo Boże” – „Bogu niech będą dzięki”"),conclBox,EV&&ET.inton?ck("inton","Intonacja mi–sol na początku zdań"):null,st.tone==="1"?ck("enumM","Wyliczenia i długie zdania: półkadencja przy przecinkach wyliczenia (np. „Przedziwny Doradca, Bóg Mocny, …”) albo przy przecinku dzielącym zdanie na pół; przy krótszych przecinkach oddech"):null,!EV&&st.tone==="1"?ck("metSi","Półkadencja o pół tonu w dół (do → si), jak w opracowaniach „Z pasji do liturgii”; wyłączone – o tercję (do → la)"):null,!EV&&st.tone==="2"?ck("metC","Długie zdania: półkadencja (la, do, si…, si, do) przy ważniejszych przecinkach, gdy fraza ma co najmniej 9 sylab"):null,comSel,
+      ck("acclam",EV?"Na końcu „Oto słowo Pańskie” – „Chwała Tobie, Chryste”":"Dodaj „Oto słowo Boże” – „Bogu niech będą dzięki”"),conclBox,EV&&ET.inton?ck("inton","Intonacja mi–sol na początku zdań"):null,st.tone==="1"?ck("enumM","Wyliczenia i długie zdania: półkadencja przy przecinkach wyliczenia (np. „Przedziwny Doradca, Bóg Mocny, …”) albo przy przecinku dzielącym zdanie na pół; przy krótszych przecinkach oddech"):null,!EV&&st.tone==="2"?ck("metC","Długie zdania: półkadencja (la, do, si…, si, do) przy ważniejszych przecinkach, gdy fraza ma co najmniej 9 sylab"):null,comSel,
       h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn pri",onclick:()=>run()},"🎼 Rozpisz"),h("button",{class:"btn",onclick:ev=>playAll(ev.currentTarget)},"▶ Zaśpiewaj całość"),h("button",{class:"btn ghost",onclick:()=>C.stopPlay()},"⏹")),C.tempoPick()),
     pp,legend,out);
   toneSel.onclick=e=>{ const b=e.target.closest(".chip"); if(!b) return; const was=!ta.value.trim()||ta.value.trim()===SAMPLE[st.tone].trim(); st.tone=b.dataset.k; st.text=was?SAMPLE[st.tone]:ta.value; save(); lectioView(el); };
@@ -12689,7 +12689,7 @@ function lectioView(el){
   function run(){ C.keepPos(out,run0); }
   function run0(){ st.text=ta.value; save(); out.innerHTML=""; all=[]; printable=[]; rules();
     conclBox.innerHTML=""; if(st.tone==="2"||EV) conclBox.append(ck("concl",EV?"Formuła zakończenia Ewangelii (ostatnie zdanie)":"Formuła zakończenia czytania (ostatnie zdanie)"));
-    const parts=EV?evParts():segment(ta.value,st.tone,{title:st.title,comma:st.comma,enumM:st.enumM,metSi:st.tone==="1"&&st.metSi,metC:st.tone==="2"&&st.metC,concl:st.tone==="2"&&st.concl});
+    const parts=EV?evParts():segment(ta.value,st.tone,{title:st.title,comma:st.comma,enumM:st.enumM,metC:st.tone==="2"&&st.metC,concl:st.tone==="2"&&st.concl});
     if(st.acclam&&!EV) parts.push({sent:"k",segs:[{sy:words("Oto słowo Boże.").flatMap(w=>w.sy),type:"acclam",who:"K."},{sy:words("Bogu niech będą dzięki.").flatMap(w=>w.sy),type:"acclam",who:"W."}]});
     if(!parts.length){ out.append(h("p",{class:"small muted"},"Wklej tekst czytania.")); return; }
     let sn=0, firstBody=true;
