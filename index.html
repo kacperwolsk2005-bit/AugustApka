@@ -12387,6 +12387,8 @@ function segment(text,tone,opts){
         if(w.p===";"){ segs.push({words:cur,type:"metrum"}); cur=[]; since=0; }
         else if(w.p===":"){ segs.push({words:cur,type:opts.colon||(tone==="1"?"metrum":"breath")}); cur=[]; since=0; }
         else if(w.p===","){ const rest=S.slice(k+1).reduce((a,x)=>a+x.sy.length,0);
+          // ton II, długie zdania: przy ważniejszym przecinku półkadencja (la, do, si…, si na akcencie, do) – jak w opracowaniach „Z pasji do liturgii”
+          if(tone==="2"&&opts.metC&&!isQ&&since>=9&&rest>=6){ segs.push({words:cur,type:"metrum"}); cur=[]; since=0; return; }
           if(opts.comma==="all"||(opts.comma==="auto"&&since>=(opts.commaMin||10)&&rest>=4)){ segs.push({words:cur,type:"breath"}); cur=[]; since=0; } } });
       // pytanie: ostatni przecinek przed końcem pytania zawsze z oddechem – dalej recytacja na si
       if(isQ&&segs.length===1){ const ws=segs[0].words; let cut=-1; for(let k=ws.length-2;k>=0;k--) if(ws[k].p===","){ cut=k; break; }
@@ -12401,7 +12403,7 @@ function segment(text,tone,opts){
   // zakończenie czytania (ton II): ostatnie zdanie dzielimy na dwie frazy
   if(opts.conclOne){ const L=[...out].reverse().find(x=>x.sent==="s"); if(L){ const last=L.segs[L.segs.length-1]; if(last.type==="punctum") last.type="conclO"; } }
   else if((tone==="2"||opts.ev)&&opts.concl){ const L=[...out].reverse().find(x=>x.sent==="s"); if(L){ const segs=L.segs; const last=segs[segs.length-1];
-    if(last.type==="punctum"){ if(segs.length>=2&&last.sy.length<8){ segs[segs.length-2].type="conclA"; last.type="conclB"; }
+    if(last.type==="punctum"){ if(segs.length>=2&&last.sy.length<(opts.metC?14:8)){ segs[segs.length-2].type="conclA"; last.type="conclB"; }
       else { const ws=last.words; const tot=last.sy.length; let acc=0, best=-1, bd=1e9; ws.forEach((w,k)=>{ acc+=w.sy.length; if(k<ws.length-1&&acc>=3&&tot-acc>=3){ const d=Math.abs(acc-tot/2); if(d<bd){ bd=d; best=k; } } });
         if(best>=0){ const a={words:ws.slice(0,best+1),type:"conclA"}, b={words:ws.slice(best+1),type:"conclB"}; a.sy=a.words.flatMap(w=>w.sy); b.sy=b.words.flatMap(w=>w.sy); segs.splice(segs.length-1,1,a,b); } } } } }
   return out;
@@ -12597,7 +12599,7 @@ function seqOf(segs){ const out=[]; segs.forEach(({seg,R})=>{ R.forEach(r=>{ r.p
 
 function lectioView(el){
   el.innerHTML="";
-  const st=Store.get("lc:opt",{tone:"1",text:SAMPLE["1"],title:true,acclam:true,concl:true,comma:"auto"}); if(st.enumM===undefined) st.enumM=true;
+  const st=Store.get("lc:opt",{tone:"1",text:SAMPLE["1"],title:true,acclam:true,concl:true,comma:"auto"}); if(st.enumM===undefined) st.enumM=true; if(st.metC===undefined) st.metC=true;
   if(!EVT[st.etone]) st.etone="pr"; if(!st.evg) st.evg="Mateusza"; if(st.evDlg===undefined) st.evDlg=true; if(st.inton===undefined) st.inton=true;
   const EV=st.tone==="ev", ET=EVT[st.etone]; CLEF=EV?ET.clef:"c3";
   const save=()=>Store.set("lc:opt",st);
@@ -12620,7 +12622,7 @@ function lectioView(el){
     h("div",{class:"card stack"},toneSel,evBox,ta,
       h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm ghost",onclick:()=>{ ta.value=SAMPLE[st.tone]; run(); }},"Przykład z księgi"),h("button",{class:"btn sm ghost",onclick:()=>{ if(!confirm("Usunąć wszystkie ręczne poprawki (akcenty, podziały, nuty, sylaby)?")) return; for(const k in ov) delete ov[k]; saveOv(); run(); }},"↺ Usuń poprawki")),
       EV?ck("evDlg","Na początku „Pan z wami” – „I z duchem twoim” i po tytule „Chwała Tobie, Panie”"):ck("title","Pierwsza linia to tytuł („Z Księgi…”, „Czytanie z Listu…”)"),
-      ck("acclam",EV?"Na końcu „Oto słowo Pańskie” – „Chwała Tobie, Chryste”":"Dodaj „Oto słowo Boże” – „Bogu niech będą dzięki”"),conclBox,EV&&ET.inton?ck("inton","Intonacja mi–sol na początku zdań"):null,st.tone==="1"?ck("enumM","Wyliczenia (np. „zagubioną odszukam, zabłąkaną sprowadzę, …”): półkadencja przy przecinkach zamiast samego oddechu"):null,comSel,
+      ck("acclam",EV?"Na końcu „Oto słowo Pańskie” – „Chwała Tobie, Chryste”":"Dodaj „Oto słowo Boże” – „Bogu niech będą dzięki”"),conclBox,EV&&ET.inton?ck("inton","Intonacja mi–sol na początku zdań"):null,st.tone==="1"?ck("enumM","Wyliczenia (np. „zagubioną odszukam, zabłąkaną sprowadzę, …”): półkadencja przy przecinkach zamiast samego oddechu"):null,!EV&&st.tone==="2"?ck("metC","Długie zdania: półkadencja (la, do, si…, si, do) przy ważniejszych przecinkach, gdy fraza ma co najmniej 9 sylab"):null,comSel,
       h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn pri",onclick:()=>run()},"🎼 Rozpisz"),h("button",{class:"btn",onclick:ev=>playAll(ev.currentTarget)},"▶ Zaśpiewaj całość"),h("button",{class:"btn ghost",onclick:()=>C.stopPlay()},"⏹")),C.tempoPick()),
     pp,legend,out);
   toneSel.onclick=e=>{ const b=e.target.closest(".chip"); if(!b) return; const was=!ta.value.trim()||ta.value.trim()===SAMPLE[st.tone].trim(); st.tone=b.dataset.k; st.text=was?SAMPLE[st.tone]:ta.value; save(); lectioView(el); };
@@ -12666,7 +12668,7 @@ function lectioView(el){
   function run(){ C.keepPos(out,run0); }
   function run0(){ st.text=ta.value; save(); out.innerHTML=""; all=[]; printable=[]; rules();
     conclBox.innerHTML=""; if(st.tone==="2"||EV) conclBox.append(ck("concl",EV?"Formuła zakończenia Ewangelii (ostatnie zdanie)":"Formuła zakończenia czytania (ostatnie zdanie)"));
-    const parts=EV?evParts():segment(ta.value,st.tone,{title:st.title,comma:st.comma,enumM:st.enumM,concl:st.tone==="2"&&st.concl});
+    const parts=EV?evParts():segment(ta.value,st.tone,{title:st.title,comma:st.comma,enumM:st.enumM,metC:st.tone==="2"&&st.metC,concl:st.tone==="2"&&st.concl});
     if(st.acclam&&!EV) parts.push({sent:"k",segs:[{sy:words("Oto słowo Boże.").flatMap(w=>w.sy),type:"acclam",who:"K."},{sy:words("Bogu niech będą dzięki.").flatMap(w=>w.sy),type:"acclam",who:"W."}]});
     if(!parts.length){ out.append(h("p",{class:"small muted"},"Wklej tekst czytania.")); return; }
     let sn=0, firstBody=true;
