@@ -12361,7 +12361,10 @@ function words(text){
 }
 /* ---- podział na zdania i odcinki ---- */
 function segment(text,tone,opts){
-  const lines=text.split(/\n+/).map(l=>l.trim()).filter(Boolean); const out=[];
+  const lines0=text.split(/\n+/).map(l=>l.trim()).filter(Boolean); const lines=[];
+  // zwrot w osobnej linii („Umiłowany:”, „Bracia:”, „Najmilsi:”) – to początek zdania, nie osobne zdanie: łączymy z następną linią (dwukropek = oddech)
+  lines0.forEach(l=>{ const prev=lines[lines.length-1]; if(prev!==undefined&&/^[^.?!:]{1,30}:$/.test(prev)&&prev.split(/\s+/).length<=3&&!(lines.length===1&&opts.title&&/^(czytanie|z ksi|z listu|pocz|lekcja|z dziej|z apokal|z ewang|s[łl]owa ewang|ewangelia)/i.test(prev))) lines[lines.length-1]=prev+" "+l; else lines.push(l); });
+  const out=[];
   lines.forEach((line,li)=>{
     const isTitle=li===0&&opts.title&&/^(czytanie|z ksi[eę]gi|z listu|pocz[aą]tek|lekcja|z dziej|z apokalipsy|z ewangelii|s[łl]owa ewangelii|ewangelia)/i.test(line);
     const W=words(line); if(!W.length) return;
