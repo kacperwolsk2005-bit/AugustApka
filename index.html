@@ -12380,9 +12380,20 @@ function segment(text,tone,opts){
       const introAt=opts.intro&&!out.some(x=>x.sent==="s")&&sk===0&&S.length>3?S.findIndex((w,k)=>k<=2&&/^czasie$/i.test(w.sy.map(s=>s.t).join("").replace(/[^\p{L}]/gu,""))&&/^w$|^w (owym|tym|tamtym)$/i.test(S.slice(0,k).map(x=>x.sy.map(s=>s.t).join("")).join(" ").replace(/[^\p{L} ]/gu,"").trim())):-1;
       // wyliczenie: co najmniej 3 kolejne człony oddzielone przecinkami, każdy 5–16 sylab (dwukropek/średnik przerywa) → przy tych przecinkach półkadencja (tercja w dół)
       const enumAt=new Set();
-      if(tone==="1"&&opts.enumM&&!isQ){ const ch=[]; let n=0, st0=0; S.forEach((w,k)=>{ n+=w.sy.length; if(w.p===","||w.p===":"||w.p===";"||k===S.length-1){ ch.push({end:k,n,comma:w.p===",",stop:w.p===":"||w.p===";"}); n=0; } });
-        let run=[]; const flush=()=>{ if(run.length>=3) run.forEach(c=>{ if(c.comma) enumAt.add(c.end); }); run=[]; };
-        ch.forEach(c=>{ if(c.stop){ flush(); return; } if(c.n>=5&&c.n<=16) run.push(c); else flush(); }); flush(); }
+      if(tone==="1"&&opts.enumM&&!isQ){ const ch=[]; let n=0, st0=0; const wt=w=>w.sy.map(x=>x.t).join("").replace(/[^\p{L}]/gu,"").toLowerCase();
+        S.forEach((w,k)=>{ n+=w.sy.length; if(w.p===","||w.p===":"||w.p===";"||k===S.length-1){ ch.push({end:k,n,first:wt(S[st0]),comma:w.p===",",stop:w.p===":"||w.p===";"}); n=0; st0=k+1; } });
+        // człon zaczynający się spójnikiem podrzędnym („jak”, „który”…) nie tworzy wyliczenia z poprzednim – chyba że poprzedni zaczyna się tym samym słowem („jak się radują…, jak się weselą…”)
+        const SUB=/^(jak|jako|gdy|kiedy|aby|by|żeby|że|któr[a-ząęółśżźćń]*|gdyż|bo|ponieważ|jeśli|jeżeli|choć|chociaż|aż|dopóki|gdzie|skąd|dokąd)$/;
+        let run=[]; const flush=()=>{ if(run.length>=3) run.forEach(c=>{ if(c.comma) enumAt.add(c.end); }); else if(run.length===2&&run[0].par&&run[0].comma) enumAt.add(run[0].end); run=[]; };
+        ch.forEach((c,ci)=>{ const prev=ch[ci-1]; if(c.stop&&!c.n){ flush(); return; }
+          const sub=SUB.test(c.first), par=prev&&sub&&prev.first===c.first;
+          if(run.length&&sub&&!par){ flush(); }
+          if(c.n>=3&&c.n<=16){ if(par&&run.length){ run[run.length-1].par=true; } run.push(c); } else { flush(); }
+          if(c.stop) flush(); }); flush();
+        // brak podziału w długim zdaniu: półkadencja przy przecinku, który najlepiej dzieli zdanie na dwie połowy (jak gwiazdka w psalmie)
+        if(!enumAt.size&&!S.slice(0,-1).some(w=>w.p===";"||w.p===":")){ const tot=S.reduce((a,x)=>a+x.sy.length,0); let acc=0, best=-1, bd=1e9;
+          S.forEach((w,k)=>{ acc+=w.sy.length; if(k<S.length-1&&w.p===","&&acc>=5&&tot-acc>=5){ const d=Math.abs(acc-(tot-acc)); if(d<bd){ bd=d; best=k; } } });
+          if(best>=0&&tot>=12) enumAt.add(best); } }
       S.forEach((w,k)=>{ cur.push(w); since+=w.sy.length; sinceM+=w.sy.length; const last=k===S.length-1;
         if(last){ segs.push({words:cur,type:isQ?"question":"punctum"}); return; }
         if(enumAt.has(k)){ segs.push({words:cur,type:"metrum"}); cur=[]; since=0; return; }
@@ -12391,6 +12402,7 @@ function segment(text,tone,opts){
         else if(w.p===":"){ segs.push({words:cur,type:opts.colon||(tone==="1"?"metrum":"breath")}); cur=[]; since=0; }
         else if(w.p===","){ const rest=S.slice(k+1).reduce((a,x)=>a+x.sy.length,0);
           // ton II, długie zdania: przy ważniejszym przecinku półkadencja (la, do, si…, si na akcencie, do) – jak w opracowaniach „Z pasji do liturgii”
+          if(tone==="1"&&opts.enumM&&!isQ&&since>=6&&rest>=6&&opts.comma!=="none"){ segs.push({words:cur,type:"breath"}); cur=[]; since=0; return; }
           if(tone==="2"&&opts.metC&&!isQ){ let nx=0; for(let j=k+1;j<S.length;j++){ nx+=S[j].sy.length; if(S[j].p) break; }
             if(sinceM>=9&&rest>=6&&nx>=7){ segs.push({words:cur,type:"metrum",cnt:true}); cur=[]; since=0; sinceM=0; return; }
             if(since>=6&&rest>=6&&nx>=7&&opts.comma!=="none"){ segs.push({words:cur,type:"breath"}); cur=[]; since=0; return; }
@@ -12631,7 +12643,7 @@ function lectioView(el){
     h("div",{class:"card stack"},toneSel,evBox,ta,
       h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn sm ghost",onclick:()=>{ ta.value=SAMPLE[st.tone]; run(); }},"Przykład z księgi"),h("button",{class:"btn sm ghost",onclick:()=>{ if(!confirm("Usunąć wszystkie ręczne poprawki (akcenty, podziały, nuty, sylaby)?")) return; for(const k in ov) delete ov[k]; saveOv(); run(); }},"↺ Usuń poprawki")),
       EV?ck("evDlg","Na początku „Pan z wami” – „I z duchem twoim” i po tytule „Chwała Tobie, Panie”"):ck("title","Pierwsza linia to tytuł („Z Księgi…”, „Czytanie z Listu…”)"),
-      ck("acclam",EV?"Na końcu „Oto słowo Pańskie” – „Chwała Tobie, Chryste”":"Dodaj „Oto słowo Boże” – „Bogu niech będą dzięki”"),conclBox,EV&&ET.inton?ck("inton","Intonacja mi–sol na początku zdań"):null,st.tone==="1"?ck("enumM","Wyliczenia (np. „zagubioną odszukam, zabłąkaną sprowadzę, …”): półkadencja przy przecinkach zamiast samego oddechu"):null,!EV&&st.tone==="2"?ck("metC","Długie zdania: półkadencja (la, do, si…, si, do) przy ważniejszych przecinkach, gdy fraza ma co najmniej 9 sylab"):null,comSel,
+      ck("acclam",EV?"Na końcu „Oto słowo Pańskie” – „Chwała Tobie, Chryste”":"Dodaj „Oto słowo Boże” – „Bogu niech będą dzięki”"),conclBox,EV&&ET.inton?ck("inton","Intonacja mi–sol na początku zdań"):null,st.tone==="1"?ck("enumM","Wyliczenia i długie zdania: półkadencja przy przecinkach wyliczenia (np. „Przedziwny Doradca, Bóg Mocny, …”) albo przy przecinku dzielącym zdanie na pół; przy krótszych przecinkach oddech"):null,!EV&&st.tone==="2"?ck("metC","Długie zdania: półkadencja (la, do, si…, si, do) przy ważniejszych przecinkach, gdy fraza ma co najmniej 9 sylab"):null,comSel,
       h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},h("button",{class:"btn pri",onclick:()=>run()},"🎼 Rozpisz"),h("button",{class:"btn",onclick:ev=>playAll(ev.currentTarget)},"▶ Zaśpiewaj całość"),h("button",{class:"btn ghost",onclick:()=>C.stopPlay()},"⏹")),C.tempoPick()),
     pp,legend,out);
   toneSel.onclick=e=>{ const b=e.target.closest(".chip"); if(!b) return; const was=!ta.value.trim()||ta.value.trim()===SAMPLE[st.tone].trim(); st.tone=b.dataset.k; st.text=was?SAMPLE[st.tone]:ta.value; save(); lectioView(el); };
