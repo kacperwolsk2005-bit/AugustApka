@@ -103,7 +103,7 @@ html[data-side="hover"] .side:not(:hover):not(:has(:focus-visible)) .lbl,
 html[data-side="hover"] .side:not(:hover):not(:has(:focus-visible)) .side-logo,
 html[data-side="hover"] .side:not(:hover):not(:has(:focus-visible)) .sm-row{display:none}
 html[data-side="hover"] .side:hover,html[data-side="hover"] .side:has(:focus-visible){width:250px;overflow:auto;background:var(--card);box-shadow:0 12px 34px rgba(0,0,0,.35);padding:6px}
-@media (max-width:860px){html[data-side] .side-open{display:none!important}.sm-row{display:none}html[data-side] .shell{grid-template-columns:minmax(0,1fr)}html[data-side] .side{display:none}}
+@media (max-width:860px){html[data-side] .side-open{display:none!important}.sm-row{display:none}html[data-side] .shell{grid-template-columns:minmax(0,1fr);max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px))}html[data-side] .side{display:none}}
 
 @media (max-width:860px){
   .shell{grid-template-columns:minmax(0,1fr);padding-bottom:90px}
