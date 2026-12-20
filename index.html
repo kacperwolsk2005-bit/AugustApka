@@ -12375,7 +12375,7 @@ function segment(text,tone,opts){
     // zdania
     let sent=[]; const sents=[];
     W.forEach(w=>{ sent.push(w); if(w.p==="."||w.p==="?"){ sents.push(sent); sent=[]; } }); if(sent.length) sents.push(sent);
-    sents.forEach((S,sk)=>{ const isQ=S[S.length-1].p==="?"; const segs=[]; let cur=[], since=0;
+    sents.forEach((S,sk)=>{ const isQ=S[S.length-1].p==="?"; const segs=[]; let cur=[], since=0, sinceM=0;
       // Ewangelia: „W owym czasie” na początku – osobna fraza (intonacja)
       const introAt=opts.intro&&!out.some(x=>x.sent==="s")&&sk===0&&S.length>3?S.findIndex((w,k)=>k<=2&&/^czasie$/i.test(w.sy.map(s=>s.t).join("").replace(/[^\p{L}]/gu,""))&&/^w$|^w (owym|tym|tamtym)$/i.test(S.slice(0,k).map(x=>x.sy.map(s=>s.t).join("")).join(" ").replace(/[^\p{L} ]/gu,"").trim())):-1;
       // wyliczenie: co najmniej 3 kolejne człony oddzielone przecinkami, każdy 5–16 sylab (dwukropek/średnik przerywa) → przy tych przecinkach półkadencja (tercja w dół)
@@ -12383,15 +12383,18 @@ function segment(text,tone,opts){
       if(tone==="1"&&opts.enumM&&!isQ){ const ch=[]; let n=0, st0=0; S.forEach((w,k)=>{ n+=w.sy.length; if(w.p===","||w.p===":"||w.p===";"||k===S.length-1){ ch.push({end:k,n,comma:w.p===",",stop:w.p===":"||w.p===";"}); n=0; } });
         let run=[]; const flush=()=>{ if(run.length>=3) run.forEach(c=>{ if(c.comma) enumAt.add(c.end); }); run=[]; };
         ch.forEach(c=>{ if(c.stop){ flush(); return; } if(c.n>=5&&c.n<=16) run.push(c); else flush(); }); flush(); }
-      S.forEach((w,k)=>{ cur.push(w); since+=w.sy.length; const last=k===S.length-1;
+      S.forEach((w,k)=>{ cur.push(w); since+=w.sy.length; sinceM+=w.sy.length; const last=k===S.length-1;
         if(last){ segs.push({words:cur,type:isQ?"question":"punctum"}); return; }
         if(enumAt.has(k)){ segs.push({words:cur,type:"metrum"}); cur=[]; since=0; return; }
         if(k===introAt&&!w.p){ segs.push({words:cur,type:opts.intro}); cur=[]; since=0; return; }
-        if(w.p===";"){ segs.push({words:cur,type:"metrum"}); cur=[]; since=0; }
+        if(w.p===";"){ segs.push({words:cur,type:"metrum",cnt:!!(tone==="2"&&opts.metC)}); cur=[]; since=0; sinceM=0; }
         else if(w.p===":"){ segs.push({words:cur,type:opts.colon||(tone==="1"?"metrum":"breath")}); cur=[]; since=0; }
         else if(w.p===","){ const rest=S.slice(k+1).reduce((a,x)=>a+x.sy.length,0);
           // ton II, długie zdania: przy ważniejszym przecinku półkadencja (la, do, si…, si na akcencie, do) – jak w opracowaniach „Z pasji do liturgii”
-          if(tone==="2"&&opts.metC&&!isQ&&since>=9&&rest>=6){ segs.push({words:cur,type:"metrum"}); cur=[]; since=0; return; }
+          if(tone==="2"&&opts.metC&&!isQ){ let nx=0; for(let j=k+1;j<S.length;j++){ nx+=S[j].sy.length; if(S[j].p) break; }
+            if(sinceM>=9&&rest>=6&&nx>=7){ segs.push({words:cur,type:"metrum",cnt:true}); cur=[]; since=0; sinceM=0; return; }
+            if(since>=6&&rest>=6&&nx>=7&&opts.comma!=="none"){ segs.push({words:cur,type:"breath"}); cur=[]; since=0; return; }
+            if(nx<7) return; }
           if(opts.comma==="all"||(opts.comma==="auto"&&since>=(opts.commaMin||10)&&rest>=4)){ segs.push({words:cur,type:"breath"}); cur=[]; since=0; } } });
       // pytanie: ostatni przecinek przed końcem pytania zawsze z oddechem – dalej recytacja na si
       if(isQ&&segs.length===1){ const ws=segs[0].words; let cut=-1; for(let k=ws.length-2;k>=0;k--) if(ws[k].p===","){ cut=k; break; }
@@ -12420,6 +12423,9 @@ function lastAccent(sy){ const n=sy.length; let L=-1; for(let i=n-1;i>=0;i--) if
 const isWordStart=(sy,i)=>i===0||sy[i-1].w!==sy[i].w;
 /* jednosylabowe słowa nieakcentowane (spójniki, przyimki, partykuły) – nie dostają akcentu formuły („czynem i prawdą”: akcent na „czy-”, nie na „i”) */
 const CLITIC=/^(i|a|w|we|z|ze|o|u|do|na|od|po|za|ku|bez|dla|nad|pod|przed|przez|przy|nie|się|że|by|bo|lub|lecz|czy|ni|zaś|jak|gdy|aż|już|też|li|go|mu|mi|ci|cię|mię|je|ją|jest)$/i;
+/* wariant „Z pasji do liturgii” (Tt 2,11–14): „do” dwie sylaby przed ostatnim akcentem, chyba że trzy sylaby wcześniej jest prawdziwy akcent (Je-zu-sa Chrystusa) */
+function pickCnt(sy,A){ for(let i=A-1;i>=Math.max(0,A-3);i--) if(sy[i].acc&&sy[i].fix) return i;
+  if(A-3>=0&&sy[A-3].acc&&!sy[A-3].mono) return A-3; return A-2>=0?A-2:(A-1>=0?A-1:-1); }
 function pickBefore(sy,A,preferMono){ const C2=[A-2,A-3,A-1].filter(i=>i>=0);
   if(!C2.length) return -1;
   const prev=(()=>{ for(let i=A-1;i>=Math.max(0,A-3);i--) if(sy[i].acc&&sy[i].fix) return i; return -1; })(); if(prev>=0) return prev;
@@ -12446,7 +12452,7 @@ function melody(seg,tone,ctx={}){ if(seg.fixed) return seg.sy.map((_,i)=>tk(seg.
   if(tone==="1"&&T==="metrum"){ const A=lastAccent(sy); R[A].acc=true; R[A].mora=true; fin(A+1,LA); return R; }
   if(T==="question"){ const A=lastAccent(sy); for(let i=0;i<A;i++) R[i].p=[SI]; if(A-2>=0) R[A-2].p=[LA]; R[A].p=[SI,DO]; R[A].acc=true; fin(A+1,DO); if(A===n-1) R[A].mora=true; return R; }
   if(tone==="2"&&(T==="punctum"||T==="concl")){ const A=lastAccent(sy); return epiPunctum(R,sy,A,pickBefore(sy,A,true)); }
-  if(tone==="2"&&T==="metrum"){ const A=lastAccent(sy); const A1=pickBefore(sy,A,false);
+  if(tone==="2"&&T==="metrum"){ const A=lastAccent(sy); const A1=seg.cnt?pickCnt(sy,A):pickBefore(sy,A,false);
     if(A1>=0){ if(A1-1>=0) R[A1-1].p=[LA]; R[A1].acc=true; for(let i=A1+1;i<A;i++) R[i].p=[SI]; }
     R[A].p=[SI]; R[A].acc=true; fin(A+1,DO); if(A===n-1) R[A].mora=true; return R; }
   if(tone==="2"&&T==="conclA"){ const A=lastAccent(sy); R[A].p=[LA,DO]; R[A].acc=true; fin(A+1,DO); if(A===n-1) R[A].mora=true; return R; }
@@ -12745,6 +12751,7 @@ function lectioView(el){
 }
 const i=MODULES.muzyka.tabs.findIndex(t=>t.id==="psalm");
 MODULES.muzyka.tabs.splice(i+1,0,{id:"czytanie",label:"📖 Śpiewane czytanie",render:lectioView});
+window.LECTIO={segment,melody};
 window.LECTIO={segment,melody,words,lastAccent};
 })();
 
