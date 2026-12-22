@@ -4653,7 +4653,7 @@ const SEED_EVENTS=[
  {id:"s21",subj:"histfil",type:"Zadanie domowe",title:"Ćwiczenia: Państwo VIII – przygotować komentarz do przejścia z demokracji w tyranię (562a–564a); prowadzący zacznie od pytań",date:"2026-12-07"},
  {id:"s22",subj:"histfil",type:"Egzamin",title:"Egzamin ustny z historii filozofii (termin prawdopodobny) – tezy, w tym do samodzielnego przygotowania: sokratycy mniejsi (Tatarkiewicz t. I s. 78–82) i Platon B–D: dusza, poznanie, etyka (s. 89–92, 94–96, 98–101); stoicy (s. …–133): niezależność od natury i zgodność z naturą, dobro, zło i rzeczy obojętne; epikurejczycy (s. 139–140): hedonizm i radość życia, przyjemności zewnętrzne, środki do szczęścia; sceptycy (s. 148–150): fragment od „Poglądy”, argumenty przeciw poznaniu przez zmysły i przez pojęcia",date:"2027-02-02"},
  {id:"s23",subj:"hk",type:"Zadanie domowe",title:"Prezentacja (ok. 30 min): Chrześcijańscy władcy i rozwój misji Kościoła – chrystianizacja w V w.",date:"2026-12-15"},
- {id:"s24",subj:"",type:"Inne",title:"Zajęcia jak zwykle; po obiedzie wyjazd do domu na święta",date:"2026-12-22"},
+ {id:"s24",subj:"",type:"Inne",title:"Po obiedzie wyjazd do domu na święta (zajęcia do obiadu jak zwykle)",date:"2026-12-22"},
  {id:"s25",subj:"",type:"Inne",title:"Zajęcia zdalne (przed świętami)",date:"2026-12-23"},
  {id:"s26",subj:"wloski",type:"Kolokwium",title:"Kolokwium z włoskiego – unità 1 (rodzajniki, dialogi, zawody i miejsca pracy, opis wyglądu, koniugacja, przymiotniki)",date:"2026-12-11"},
  {id:"s9",subj:"fczl",type:"Przypomnienie",title:"Przypomnieć wykładowcy: cały wykład o „Osobie i czynie” K. Wojtyły (prosił o to na wykładzie 4)",date:"2026-11-10"}
@@ -4726,7 +4726,8 @@ const SEM_PERIODS=[
  {from:"2027-05-14",to:"2027-05-15",kind:"own",i:"🙏",t:"Dzień skupienia",why:"Zajęcia są odwołane – obowiązuje osobny plan dnia skupienia."},
  {from:"2027-05-28",to:"2027-05-29",kind:"own",i:"🙏",t:"Dzień skupienia",why:"Zajęcia są odwołane – obowiązuje osobny plan dnia skupienia."},
  {from:"2027-06-18",to:"2027-06-19",kind:"own",i:"🙏",t:"Dzień skupienia",why:"Zajęcia są odwołane – obowiązuje osobny plan dnia skupienia."},
- {from:"2026-12-22",to:"2027-01-04",kind:"home",i:"🎄",t:"Ferie świąteczne",why:"Wyjazd do domu 22 grudnia, powrót 5 stycznia do 16.00 – w domu nie ma zajęć ani planu seminaryjnego."},
+ {from:"2026-12-22",to:"2026-12-22",kind:"note",upTo:"13:45",i:"🧳",t:"Wyjazd do domu po obiedzie",why:"Do obiadu plan jak zwykle (zajęcia i plan domu), po obiedzie wyjazd do domu na ferie świąteczne."},
+ {from:"2026-12-23",to:"2027-01-04",kind:"home",i:"🎄",t:"Ferie świąteczne",why:"W domu od 22 grudnia (po obiedzie), powrót 5 stycznia do 16.00 – w domu nie ma zajęć ani planu seminaryjnego."},
  {from:"2027-01-05",to:"2027-01-05",kind:"free",domFrom:"16:00",i:"🧳",t:"Powrót z ferii (do 16.00)",why:"Zajęć nie ma – plan domu obowiązuje od powrotu."},
  {from:"2027-01-06",to:"2027-01-06",kind:"own",i:"⭐",t:"Objawienie Pańskie · dzień skupienia",why:"Uroczystość i dzień skupienia – zajęć nie ma."},
  {from:"2027-01-29",to:"2027-02-08",kind:"free",i:"📝",t:"Zimowa sesja egzaminacyjna",why:"Zajęć nie ma – czas na egzaminy i naukę. Plan domu bez zmian."},
@@ -9781,6 +9782,8 @@ const day=iso=>{ let D=Store.get("cal:d:"+iso,null); const set=SET();
   if(D&&D.b&&D.b.some(isRvB)){ D={...D,b:D.b.filter(b=>!isRvB(b))}; Store.set("cal:d:"+iso,D); }
   const R=typeof dayReason==="function"?dayReason(iso):null; const OV=DOM_DAY[iso];
   const offZ=R&&R.kind!=="note", offD=!OV&&R&&(R.kind==="home"||R.kind==="own");
+  // dzień „do obiadu jak zwykle, potem wyjazd” (upTo): przelicz raz automatyczne zajęcia i plan domu
+  const UP=R&&R.upTo; if(UP&&D&&D.upv!==UP){ D={...D,b:D.b.filter(x=>x.imp||!(x.st==="plan"&&(x.zaj||x.dom))),z:0,zd:0,upv:UP}; Store.set("cal:d:"+iso,D); }
   // zmieniony plan dnia: usuń wstawiony wcześniej automatycznie (i nieruszany) plan domu – wstawi się nowy
   // …albo gdy z dnia ze zmienionym planem zniknęły wszystkie jego punkty (np. nadpisała je synchronizacja ze starszej wersji na innym urządzeniu)
   const ovGone=OV&&D&&D.zd&&!OV.b.some(z=>D.b.some(b=>b.s===z.s&&b.t===z.t));
@@ -9791,8 +9794,8 @@ const day=iso=>{ let D=Store.get("cal:d:"+iso,null); const set=SET();
   const needD=set.dom!==false&&!offD&&!(D&&D.zd)&&(OV||(iso>=domFrom()&&iso<=set.domTo&&!HOLI.includes(iso)));
   let N=null;
   if(needZ||needD){ N=D?{...D,b:[...D.b]}:{b:[],r:null};
-    if(needZ){ zajList().filter(z=>z.wd===wd0(iso)&&zajOn(z,iso)).map(z=>zajFor(z,iso)).forEach(z=>{ if(!N.b.some(b=>b.s===z.s&&b.t===z.t)) N.b.push(zajBlock(z)); }); N.z=1; }
-    if(needD){ (OV?OV.b:domList().filter(z=>z.wd===wd0(iso)&&!(R&&R.domFrom&&toMin(z.s)<toMin(R.domFrom)))).forEach(z=>{ if(!N.b.some(b=>b.s===z.s&&b.t===z.t)) N.b.push(domBlock(z)); }); N.zd=1; if(OV) N.zdv=OV.v; }
+    if(needZ){ zajList().filter(z=>z.wd===wd0(iso)&&zajOn(z,iso)&&!(UP&&toMin(z.s)>=toMin(UP))).map(z=>zajFor(z,iso)).forEach(z=>{ if(!N.b.some(b=>b.s===z.s&&b.t===z.t)) N.b.push(zajBlock(z)); }); N.z=1; }
+    if(needD){ (OV?OV.b:domList().filter(z=>z.wd===wd0(iso)&&!(R&&R.domFrom&&toMin(z.s)<toMin(R.domFrom))&&!(UP&&toMin(z.s)>=toMin(UP)))).forEach(z=>{ if(!N.b.some(b=>b.s===z.s&&b.t===z.t)) N.b.push(domBlock(z)); }); if(UP&&!N.b.some(b=>b.dep)) N.b.push({...domBlock({s:UP,e:fromMin(toMin(UP)+30),t:"🧳 Wyjazd do domu",c:"inne"}),dep:1}); N.zd=1; if(OV) N.zdv=OV.v; }
     N.b.sort((a,b)=>toMin(a.s)-toMin(b.s)); }
   let out=N||D||{b:[],r:null};
   // 40 min na praktyki duchowe – codziennie po wieczornych modlitwach (raz na dzień; usunięty blok nie wraca)
